@@ -48,7 +48,12 @@
   const afterSwipe = () => (performance.now() - rotatedAt < 100 ? SWIPE_MS : 0);
 
   function swipeOut(node) {
-    if (ghost) node.classList.remove('vtt-initiative-current'); // the ghost carries the highlight away
+    if (ghost) node.classList.remove('vtt-initiative-current'); 
+    const list = node.parentElement;
+    const top = ghost ? ghost.top : node.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+    const height = node.offsetHeight;
+    node.getAnimations().forEach((a) => a.cancel());
+    Object.assign(node.style, { position: 'absolute', top: `${top}px`, left: '0', width: '100%', height: `${height}px`, transform: '' });
     return { duration: SWIPE_MS, easing: cubicIn, css: (t, u) => `translate: ${-u * 100}% 0; opacity: ${t}` };
   }
   function swipeIn() {
@@ -158,7 +163,8 @@
       const from = listEl.querySelector(`:scope > li[data-key="${old}"]`);
       const to = listEl.querySelector(`:scope > li[data-key="${lastKey}"]`);
       if (!from || !to) return;
-      ghost = { top: from.offsetTop, height: from.offsetHeight, dy: to.offsetTop - from.offsetTop, height2: to.offsetHeight };
+      const top = from.getBoundingClientRect().top - listEl.getBoundingClientRect().top + listEl.scrollTop;
+      ghost = { top, height: from.offsetHeight, dy: to.offsetTop - top, height2: to.offsetHeight };
       lateCurrent = lastKey;
     });
   });
@@ -196,7 +202,8 @@
     </div>
 
     {#if ui.initiativeOpen}
-      <ul class="list-group list-group-flush vtt-initiative-list" class:vtt-initiative-ghosting={ghost} bind:this={listEl}>
+      <ul class="list-group list-group-flush vtt-initiative-list" class:vtt-initiative-ghosting={ghost} bind:this={listEl}
+        style:height="calc(var(--vtt-initiative-row) * {Math.max(shown.length, 1)})">
         {#if ghost}
           {@const g = ghost}
           <li class="vtt-initiative-ghost" aria-hidden="true" style:top="{g.top}px" style:height="{g.height}px" {@attach (el) => slideGhost(el, g)}></li>
@@ -268,6 +275,10 @@
     cursor: default; /* don't inherit the map's pan / tool cursor */
   }
   .vtt-initiative-list {
+    /* every row is this tall (32px portrait + its button's border + py-1), and the list is
+       that times the number of entries (capped by the card's max-height, then it scrolls) */
+    --vtt-initiative-row: calc(32px + 2px + 0.5rem);
+    box-sizing: content-box; /* the height is the rows'; the card's border on the list comes on top */
     position: relative; /* a card swiping out is laid over the list */
     overflow-y: auto;
     overflow-x: hidden;
@@ -283,6 +294,7 @@
        doesn't get): a card swiping out is still the last element for a moment, and a
        border would change the rows' heights mid-animation and make the list jump. */
     border-width: 0;
+    height: var(--vtt-initiative-row);
   }
   .vtt-initiative-list > li:not(:last-child, .vtt-initiative-ghost) {
     box-shadow: inset 0 -1px var(--bs-list-group-border-color);
