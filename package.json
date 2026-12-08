@@ -8,16 +8,16 @@
     "dev": "vite --port 7778 --mode dev",
     "build": "vite build",
     "preview": "vite preview",
-    
+
     "clean": "rm -rf dist"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "^7.3.1",
-    "svelte": "^5.57.3",
-    "vite": "^8.3.5"
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "svelte": "^5.60.2",
+    "vite": "^8.4.1"
   },
   "dependencies": {
-    "bootstrap": "^5.3.8",
-    "pocketbase": "^0.28.1"
+    "bootstrap": "^5.3.9",
+    "pocketbase": "^0.29.0"
   }
 }
