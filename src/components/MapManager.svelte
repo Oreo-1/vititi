@@ -94,11 +94,11 @@
             <input class="form-control form-control-sm w-auto flex-grow-1" style="min-width:0" aria-label="Map name" maxlength="200"
               bind:value={newName} use:focusAndSelect onkeydown={onRenameKey} onblur={commitRename} />
           {:else}
-            <div class="flex-grow-1 text-truncate">
-              {m.name}
-              {#if game.state?.active_map === m.id}<span class="badge text-bg-success ms-1">Active</span>{/if}
+            <div class="flex-grow-1 d-flex align-items-center" style="min-width:0">
+              <button class="btn btn-link p-0 border-0 text-reset text-decoration-none text-truncate text-start" title="Click to rename"
+                aria-label="Rename map {m.name}" onclick={() => startRename(m)}>{m.name}</button>
+              {#if game.state?.active_map === m.id}<span class="badge text-bg-success ms-1 flex-shrink-0">Active</span>{/if}
             </div>
-            <button class="btn btn-sm p-0 border-0" title="Rename map" aria-label="Rename map {m.name}" onclick={() => startRename(m)}>✏️</button>
           {/if}
         </div>
         <div class="btn-group btn-group-sm mt-1">

@@ -49,6 +49,35 @@
   function remove(img) {
     if (confirm(`Delete map image "${img.name || 'image'}"?`)) run(deleteMapImage(img.id));
   }
+
+  // click an unlocked image's name to rename it: Enter or clicking away saves, Esc cancels
+  let renamingId = $state('');
+  let newName = $state('');
+
+  function startRename(img) {
+    renamingId = img.id;
+    newName = img.name || '';
+  }
+
+  function commitRename() {
+    const id = renamingId;
+    if (!id) return; // already handled: removing the focused input fires blur too
+    renamingId = '';
+    const name = newName.trim();
+    const img = list.find((i) => i.id === id);
+    if (!img || !name || name === img.name) return; // deleted meanwhile, blank, or unchanged
+    run(updateMapImage(id, { name }));
+  }
+
+  function onRenameKey(e) {
+    if (e.key === 'Enter') commitRename();
+    else if (e.key === 'Escape') renamingId = '';
+  }
+
+  function focusAndSelect(input) {
+    input.focus();
+    input.select();
+  }
 </script>
 
 {#if map}
@@ -73,12 +102,20 @@
     <ul class="list-group list-group-flush mb-1">
       {#each list as img, i (img.id)}
         <li class="list-group-item px-1 py-1 d-flex align-items-center gap-2" class:active={ui.selection.images.includes(img.id)}>
-          <button class="btn btn-link btn-sm p-0 text-reset text-decoration-none d-flex align-items-center gap-2 flex-grow-1 text-start" style="min-width:0"
-            title={img.locked ? 'Unlock it to move or resize it on the map' : 'Select it on the map'} disabled={img.locked}
+          <button class="btn btn-link p-0 border-0 flex-shrink-0" title={img.locked ? 'Unlock it to move or resize it on the map' : 'Select it on the map'}
+            aria-label="Select {img.name || 'image'} on the map" disabled={img.locked}
             onclick={() => { ui.tool = 'select'; selectOnly({ images: [img.id] }); }}>
-            <img class="flex-shrink-0" src={fileUrl(img, img.image, '100x100')} alt="" width="32" height="32" style="object-fit:cover" />
-            <span class="text-truncate">{img.name || 'Image'}</span>
+            <img src={fileUrl(img, img.image, '100x100')} alt="" width="32" height="32" style="object-fit:cover" />
           </button>
+          {#if renamingId === img.id}
+            <input class="form-control form-control-sm w-auto flex-grow-1" style="min-width:0" aria-label="Image name" maxlength="200"
+              bind:value={newName} use:focusAndSelect onkeydown={onRenameKey} onblur={commitRename} />
+          {:else if img.locked}
+            <span class="small flex-grow-1 text-truncate" style="min-width:0" title="Unlock it to rename it">{img.name || 'Image'}</span>
+          {:else}
+            <button class="btn btn-link btn-sm p-0 border-0 text-reset text-decoration-none flex-grow-1 text-truncate text-start" style="min-width:0"
+              title="Click to rename" aria-label="Rename {img.name || 'image'}" onclick={() => startRename(img)}>{img.name || 'Image'}</button>
+          {/if}
           <button class="btn btn-sm p-0 border-0" title={img.locked ? 'Locked: click to unlock' : 'Unlocked: click to lock in place'}
             aria-label="{img.locked ? 'Unlock' : 'Lock'} {img.name || 'image'}" aria-pressed={!!img.locked}
             onclick={() => run(updateMapImage(img.id, { locked: !img.locked }))}>{img.locked ? '🔒' : '🔓'}</button>
