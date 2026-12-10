@@ -4,6 +4,7 @@
   import { ui } from '../lib/ui.svelte.js';
   import MapManager from './MapManager.svelte';
   import MapSettings from './MapSettings.svelte';
+  import MapImages from './MapImages.svelte';
   import TokenPanel from './TokenPanel.svelte';
   import DrawingList from './DrawingList.svelte';
 </script>
@@ -15,6 +16,7 @@
   {#if isDM()}
     <MapManager />
     <MapSettings />
+    <MapImages />
   {/if}
   <hr>
   <TokenPanel />

@@ -27,18 +27,19 @@ VITE_PB_URL=https://pb.example.com
 
 The app uses its **own** auth collection, `vititi_users`, and leaves PocketBase's default `users` collection alone. Players log in with **name + password**. The built-in `email` field still exists (PocketBase requires it on auth collections), but it's optional and unused. Names must be unique.
 
-**Option A: JSON import (easiest).** Open **Settings → Import collections** in the dashboard and paste or load `pocketbase/pb_schema.json`. Make sure the "delete missing collections" option is **off**, so your other collections are kept. Review the changes, then confirm. This creates `vititi_users`, `maps`, `tokens`, `drawings` and `game` with all fields and API rules.
+**Option A: JSON import (easiest).** Open **Settings → Import collections** in the dashboard and paste or load `pocketbase/pb_schema.json`. Make sure the "delete missing collections" option is **off**, so your other collections are kept. Review the changes, then confirm. This creates `vititi_users`, `maps`, `map_images`, `tokens`, `drawings` and `game` with all fields and API rules.
 
 **Option B: migration.** Copy `docker/pocketbase/pb_migrations/1793400001_import_vititi_schema.js` into the `pb_migrations/` folder next to your `pocketbase` executable and start it with `PB_SCHEMA_FILE=/path/to/pb_schema.json ./pocketbase serve` (or run `./pocketbase migrate up`). It imports `pocketbase/pb_schema.json` once, on a fresh database.
 
-**Updating an existing database.** A newer version of the app can need new fields, and `pb_schema.json` is only imported automatically on a fresh database. For any existing database, Docker included, repeat Option A in the dashboard. Without the new fields, those values aren't saved: for example, renaming an AoE would appear to do nothing, a rotated rectangle would turn back after a reload, the initiative order would be lost on reload, and assigning players to a token would not stick. The import also removes fields the app no longer uses, with their data: `kind` on `drawings` is gone, because `shape` already tells circles and rectangles apart, and `dm_only` on `tokens` is replaced by `anyone_can_move` (tokens start DM-only, so switch 🔓 back on where players should move freely).
+**Updating an existing database.** A newer version of the app can need new fields, and `pb_schema.json` is only imported automatically on a fresh database. For any existing database, Docker included, repeat Option A in the dashboard. Without the new fields, those values aren't saved: for example, renaming an AoE would appear to do nothing, a rotated rectangle would turn back after a reload, the initiative order would be lost on reload, and assigning players to a token would not stick. Maps made of several images need the `map_images` collection. The import also removes fields the app no longer uses, with their data: `kind` on `drawings` is gone, because `shape` already tells circles and rectangles apart, and `dm_only` on `tokens` is replaced by `anyone_can_move` (tokens start DM-only, so switch 🔓 back on where players should move freely). `image` on `maps` is gone too, since a map's pictures now live in `map_images`: maps made before this change come up empty, so add their image again under **Map images** (or delete them and drop the image on **Maps** to make a fresh one).
 
 **What gets created** (for reference, or if you'd rather build it by hand):
 
 | Collection | Fields |
 |---|---|
 | `vititi_users` (auth) | `name` text (required, unique index, set as the only *identity field* under Options → Password auth), `role` select (`dm`,`player`). The built-in `email` field is set to not required. |
-| `maps` | `name` text (required), `image` file (single, images, max ~50MB), `width` `height` numbers, `grid_type` select (`square`,`hex`), `grid_size` `grid_offset_x` `grid_offset_y` numbers, `grid_visible` bool, `fog` json, `created` autodate |
+| `maps` | `name` text (required), `width` `height` numbers (the map area in px, from the top-left corner to the furthest image edge; kept up to date by the app), `grid_type` select (`square`,`hex`), `grid_size` `grid_offset_x` `grid_offset_y` numbers, `grid_visible` bool, `fog` json, `created` autodate |
+| `map_images` | `map` relation→maps (single, required, cascade delete), `image` file (single, required, images, max ~50MB), `name` text (the file's name), `x` `y` `width` `height` numbers (placement in map px), `locked` bool, `order` number (stacking, bottom first), `created` autodate |
 | `tokens` | `map` relation→maps (single, required, cascade delete), `name` text, `image` file, `x` `y` `size` numbers, `hidden` bool, `anyone_can_move` bool, `deceased` bool, `owners` relation→vititi_users (multiple, optional: the players assigned to it), `created` autodate |
 | `drawings` | `map` relation→maps (cascade), `author` relation→vititi_users, `shape` select (`circle`,`half`,`quarter`,`rect`, required), `x1` `y1` `x2` `y2` numbers, `rotation` number (degrees, rectangles only), `color` text, `name` text (optional, max 50), `created` autodate |
 | `game` | `active_map` relation→maps (single, not cascade), `initiative` json (turn order), `created` autodate |
@@ -49,6 +50,7 @@ API rules (A = `@request.auth.id != ""`, DM = `@request.auth.role = "dm"`):
 |---|---|---|---|---|
 | vititi_users | A | `@request.body.role = "player"` | `id = @request.auth.id && @request.body.role:isset = false` | superusers only |
 | maps | A | DM | DM | DM |
+| map_images | A | DM | DM | DM |
 | tokens | A | DM | see below | DM |
 | drawings | A | `@request.auth.id != "" && @request.body.author = @request.auth.id` | DM, or the author (who can't change `author` or `map`) | `author = @request.auth.id \|\| @request.auth.role = "dm"` |
 | game | A | DM | DM | DM |
@@ -77,7 +79,8 @@ docker compose up -d --build
 ## Using it
 
 **DM**
-- **Maps:** drop or upload images in the sidebar. "View" previews a map for you only. **"Move players here"** switches every player to that map. ✏️ renames a map: Enter or clicking away saves, Esc cancels.
+- **Maps:** drop or upload images under **Maps** in the sidebar; each one becomes a new map. "View" previews a map for you only. **"Set active"** makes it the **active map**, the one every player is on (shown in the toolbar). ✏️ renames a map: Enter or clicking away saves, Esc cancels.
+- **Map images (DM):** a map can be made of several images, e.g. dungeon tiles side by side or a separate room. Add more under **Map images** in the sidebar: each new one lands in the map's top-left corner, on top and selected. With the Select tool, drag an unlocked image to move it, and drag a corner to resize it; it keeps its proportions unless you hold Shift. With Snap to grid on, moving puts its top-left corner on the grid, and resizing snaps the corner you drag. **🔒 Lock** (on the map, or the 🔒/🔓 toggle in the list) fixes an image in place: locked images ignore clicks, so tokens and the selection box work on top of them. The first image of a new map starts locked. ▲/▼ restack images, and × or Delete removes one. The map area (what the grid, fog and **Fit map** cover) grows to fit the images, from the top-left corner; images can't go left of or above it. Players see the images move but can't touch them.
 - **Map settings:** grid type (square/hex), cell size in px (1 cell = 5 ft), and X/Y offset so the grid lines up with the map art. Changes sync live.
 - **Tokens:** use the "Add token" form, or drag image files straight onto the map. Select a token to rename or resize it, toggle 👻 hidden, 🔓 anyone can move or 💀 deceased (greyed out with a skull badge), move it to another map, clone it, or delete it. A clone copies the token's name, image, size, toggles and assigned players, and appears next to the original.
 - **Who can move a token:** only the DM, by default. Tick players under 👤 Assigned players on a selected token, and they can move it too. Tick several to share it. Assigned players can also rename the token and replace its image from the sidebar, for example to name their own character. Switch on 🔓 **Anyone can move** for tokens the whole table should push around, like a cart or a door. That covers moving only: renaming and the image stay with the assigned players. A player who selects a token they can't move is told who can, e.g. "Only Ana, Bob (& the DM) can move this token." In the token list, 🔓 marks tokens anyone can move, and the DM also sees 👤 on assigned ones.
@@ -107,11 +110,11 @@ src/
   lib/geometry.js      grid snapping (square/hex), distances, AoE shapes
   components/
     Table.svelte       viewport: camera, layers, all pointer tools
-    Grid/Fog/Token/Drawing/DrawingHandles/Ruler.svelte   SVG layers
-    Toolbar, Sidebar, MapManager, MapSettings, TokenPanel, DrawingList, Login
+    Grid/Fog/Token/Drawing/DrawingHandles/MapImage/ImageHandles/Ruler.svelte   SVG layers
+    Toolbar, Sidebar, MapManager, MapSettings, MapImages, TokenPanel, DrawingList, Login
 ```
 
-Rendering is one SVG: map image → grid → drawings → tokens → fog → live previews. World coordinates are pixels of the map image. Useful CSS hooks for styling: `.vtt-token`, `.token-hidden`, `.token-deceased`, `.vtt-token-body`, `.vtt-token-skull`, `.vtt-grid-line`, `.vtt-fog`, `.vtt-drawing`, `.vtt-drawing-handle`, `.vtt-ruler`, `.vtt-marquee`. CSS beats SVG presentation attributes, so for example `.vtt-grid-line { stroke: red }` works.
+Rendering is one SVG: map images (bottom to top) → grid → drawings → tokens → fog → live previews. World coordinates are map pixels, with (0, 0) at the map's top-left corner. Useful CSS hooks for styling: `.vtt-map-image`, `.vtt-token`, `.token-hidden`, `.token-deceased`, `.vtt-token-body`, `.vtt-token-skull`, `.vtt-grid-line`, `.vtt-fog`, `.vtt-drawing`, `.vtt-drawing-handle`, `.vtt-ruler`, `.vtt-marquee`. CSS beats SVG presentation attributes, so for example `.vtt-grid-line { stroke: red }` works.
 
 ## Known limitations (by design, to keep it simple)
 - Hidden tokens and fog are hidden **on the client** (the token isn't rendered for players). A player who inspects network traffic could still see hidden token data. Making this secure requires server-side filtering plus extra handling of realtime events.

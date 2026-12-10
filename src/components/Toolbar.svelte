@@ -44,7 +44,7 @@
   </div>
 
   <span class="ms-auto small">
-    Players on: <strong>{activeMapName}</strong>
+    Active map: <strong>{activeMapName}</strong>
     | {auth.user?.name} ({isDM() ? 'DM' : 'Player'})
   </span>
   <button class="btn btn-sm btn-outline-secondary" onclick={logout}>Logout</button>

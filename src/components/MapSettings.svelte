@@ -59,7 +59,6 @@
         <input id="goy" type="number" step="0.5" class="form-control form-control-sm" bind:value={form.grid_offset_y} oninput={save} />
       </div>
     </div>
-    <div class="small text-muted mb-2">Map size: {map.width} × {map.height}px</div>
 
     <h2 class="h6">Fog of war</h2>
     <div class="form-check form-switch">

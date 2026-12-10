@@ -1,5 +1,5 @@
 <script>
-  import { game, createMap, updateMap, deleteMap, setActiveMap, setViewMap } from '../lib/game.svelte.js';
+  import { game, mapImagesOf, createMap, updateMap, deleteMap, setActiveMap, setViewMap } from '../lib/game.svelte.js';
   import { fileUrl } from '../lib/pb.js';
 
   let over = $state(false);
@@ -68,12 +68,12 @@
     class="drop-zone mb-2"
     class:over
     role="region"
-    aria-label="Drop map images here"
+    aria-label="Drop images here to create maps"
     ondragover={(e) => { e.preventDefault(); over = true; }}
     ondragleave={() => (over = false)}
     ondrop={onDrop}
   >
-    <div class="small mb-1">Drop map image(s) here or</div>
+    <div class="small mb-1">Drop image(s) here to create maps, or</div>
     <input type="file" accept="image/*" multiple class="form-control form-control-sm" disabled={busy}
       onchange={(e) => { upload([...e.currentTarget.files]); e.currentTarget.value = ''; }} />
     {#if busy}<div class="small mt-1">Uploading…</div>{/if}
@@ -82,23 +82,28 @@
 
   <ul class="list-group list-group-flush">
     {#each game.maps as m (m.id)}
+      {@const base = mapImagesOf(m.id)[0]}
       <li class="list-group-item px-1" class:active={game.viewMapId === m.id}>
         <div class="d-flex align-items-center gap-2">
-          <img class="flex-shrink-0" src={fileUrl(m, m.image, '100x100')} alt="" width="40" height="40" style="object-fit:cover" />
+          {#if base}
+            <img class="flex-shrink-0" src={fileUrl(base, base.image, '100x100')} alt="" width="40" height="40" style="object-fit:cover" />
+          {:else}
+            <span class="flex-shrink-0 bg-secondary-subtle" style="width:40px;height:40px"></span>
+          {/if}
           {#if renamingId === m.id}
             <input class="form-control form-control-sm w-auto flex-grow-1" style="min-width:0" aria-label="Map name" maxlength="200"
               bind:value={newName} use:focusAndSelect onkeydown={onRenameKey} onblur={commitRename} />
           {:else}
             <div class="flex-grow-1 text-truncate">
               {m.name}
-              {#if game.state?.active_map === m.id}<span class="badge text-bg-success ms-1">Players</span>{/if}
+              {#if game.state?.active_map === m.id}<span class="badge text-bg-success ms-1">Active</span>{/if}
             </div>
             <button class="btn btn-sm p-0 border-0" title="Rename map" aria-label="Rename map {m.name}" onclick={() => startRename(m)}>✏️</button>
           {/if}
         </div>
         <div class="btn-group btn-group-sm mt-1">
           <button class="btn btn-outline-secondary" onclick={() => setViewMap(m.id)} disabled={game.viewMapId === m.id}>View</button>
-          <button class="btn btn-outline-success" onclick={() => setActiveMap(m.id)} disabled={game.state?.active_map === m.id}>Move players here</button>
+          <button class="btn btn-outline-success" onclick={() => setActiveMap(m.id)} disabled={game.state?.active_map === m.id}>Set active</button>
           <button class="btn btn-outline-danger" onclick={() => remove(m)}>Delete</button>
         </div>
       </li>

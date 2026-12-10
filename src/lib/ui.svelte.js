@@ -5,8 +5,9 @@ export const ui = $state({
   snap: false,
   measureRule: 'euclid', // 5e | alt | euclid
   color: '#ff3b30',
-  // what's selected with the Select tool: ids of tokens and drawings (several via marquee or Shift+click)
-  selection: { tokens: [], drawings: [] },
+  // what's selected with the Select tool: ids of tokens and drawings (several via marquee or
+  // Shift+click), or one map image (DM; only ever on its own)
+  selection: { tokens: [], drawings: [], images: [] },
   sidebarOpen: true,
   initiativeOpen: true,
 });
@@ -24,8 +25,8 @@ export const TOOLS = [
 /** Shift, Ctrl or Cmd held: add to / remove from the selection instead of replacing it. */
 export const isAdditive = (e) => !!(e?.shiftKey || e?.ctrlKey || e?.metaKey);
 
-export function selectOnly({ tokens = [], drawings = [] } = {}) {
-  ui.selection = { tokens: [...tokens], drawings: [...drawings] };
+export function selectOnly({ tokens = [], drawings = [], images = [] } = {}) {
+  ui.selection = { tokens: [...tokens], drawings: [...drawings], images: [...images] };
 }
 
 export function clearSelection() {
@@ -34,8 +35,9 @@ export function clearSelection() {
 
 export const isSelected = (kind, id) => ui.selection[kind].includes(id);
 
-/** kind: 'tokens' | 'drawings' */
+/** kind: 'tokens' | 'drawings' (map images are never toggled into a group) */
 export function toggleSelected(kind, id) {
+  ui.selection.images = []; // a map image is only ever selected alone
   const list = ui.selection[kind];
   const i = list.indexOf(id);
   if (i === -1) list.push(id);

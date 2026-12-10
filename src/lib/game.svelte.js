@@ -5,6 +5,7 @@ import { cellSize } from './geometry.js';
 
 export const game = $state({
   maps: [],
+  mapImages: [], // the pictures every map is made of, all maps (positions in world px)
   tokens: [], // tokens on the map currently being viewed
   drawings: [], // AoE shapes (circles and rectangles) on the viewed map
   state: null, // the single "game" record { active_map }
@@ -15,6 +16,10 @@ export const game = $state({
 });
 
 export const currentMap = () => game.maps.find((m) => m.id === game.viewMapId) || null;
+
+/** A map's images, bottom to top. */
+export const mapImagesOf = (mapId) =>
+  game.mapImages.filter((i) => i.map === mapId).sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
 
 // A–Z, ignoring case and with numbers in order ("Goblin 2" before "Goblin 10").
 // Same names keep their existing order, since sort is stable.
@@ -30,9 +35,11 @@ export async function startSync() {
   game.error = '';
   try {
     game.maps = await pb.collection('maps').getFullList({ sort: 'created' });
+    game.mapImages = await pb.collection('map_images').getFullList({ sort: 'order,created' });
     game.state = await loadOrCreateGameState();
 
     unsubs.push(await pb.collection('maps').subscribe('*', onMapEvent));
+    unsubs.push(await pb.collection('map_images').subscribe('*', onMapImageEvent));
     unsubs.push(await pb.collection('game').subscribe('*', onGameEvent));
     unsubs.push(await pb.collection('tokens').subscribe('*', onTokenEvent));
     unsubs.push(await pb.collection('drawings').subscribe('*', onDrawingEvent));
@@ -54,6 +61,7 @@ export async function stopSync() {
   }
   unsubs = [];
   game.maps = [];
+  game.mapImages = [];
   game.tokens = [];
   game.drawings = [];
   game.state = null;
@@ -102,6 +110,12 @@ function onMapEvent({ action, record }) {
     remove(game.maps, record.id);
     if (game.viewMapId === record.id) setViewMap(isDM() ? game.maps[0]?.id || '' : '');
   } else upsert(game.maps, record);
+}
+
+function onMapImageEvent({ action, record }) {
+  if (action === 'delete') return remove(game.mapImages, record.id);
+  if (imageUpdates.isBusy(record.id)) return; // we're dragging it locally; ignore our own echoes
+  upsert(game.mapImages, record);
 }
 
 function onGameEvent({ action, record }) {
@@ -157,7 +171,8 @@ function onDrawingEvent({ action, record }) {
 // Only one request per record is in flight at a time; newer values overwrite
 // queued ones. This keeps updates ordered and naturally throttles to network speed.
 
-function createUpdateQueue(collection) {
+// `list` is where the records live locally, and `shows` whether a record belongs there.
+function createUpdateQueue(collection, list = () => game[collection], shows = (r) => r.map === game.viewMapId) {
   const pending = new Map();
   const inflight = new Set();
   const dragging = new Set();
@@ -187,7 +202,7 @@ function createUpdateQueue(collection) {
     if (isBusy(id) || !failed.delete(id)) return;
     try {
       const record = await pb.collection(collection).getOne(id);
-      if (record.map === game.viewMapId) upsert(game[collection], record);
+      if (shows(record)) upsert(list(), record);
     } catch {
       // deleted meanwhile; the realtime event removes it
     }
@@ -206,6 +221,7 @@ function createUpdateQueue(collection) {
 
 const tokenUpdates = createUpdateQueue('tokens');
 const drawingUpdates = createUpdateQueue('drawings');
+const imageUpdates = createUpdateQueue('map_images', () => game.mapImages, () => true);
 
 export const beginDrag = tokenUpdates.begin;
 export const endDrag = tokenUpdates.end;
@@ -227,6 +243,17 @@ export const isDraggingDrawing = drawingUpdates.isBusy;
 export function moveDrawingLocal(id, coords) {
   const d = game.drawings.find((d) => d.id === id);
   if (d) Object.assign(d, coords);
+}
+
+export const beginImageDrag = imageUpdates.begin;
+export const endImageDrag = imageUpdates.end;
+export const queueImageUpdate = imageUpdates.queue;
+// true while this browser is moving or resizing the map image
+export const isDraggingImage = imageUpdates.isBusy;
+
+export function moveImageLocal(id, data) {
+  const img = game.mapImages.find((i) => i.id === id);
+  if (img) Object.assign(img, data);
 }
 
 // ---------------- permissions ----------------
@@ -253,6 +280,8 @@ export function canEditDrawing(d) {
 
 export const canDeleteDrawing = canEditDrawing;
 
+export const canEditMapImages = () => isDM();
+
 // ---------------- CRUD helpers ----------------
 
 function readImageSize(file) {
@@ -266,21 +295,82 @@ function readImageSize(file) {
 }
 
 export async function createMap(file, name) {
-  const { width, height } = await readImageSize(file);
-  const fd = new FormData();
-  fd.append('name', name || file.name.replace(/\.[^.]+$/, ''));
-  fd.append('image', file);
-  fd.append('width', width);
-  fd.append('height', height);
-  fd.append('grid_type', 'square');
-  fd.append('grid_size', 70);
-  fd.append('grid_offset_x', 0);
-  fd.append('grid_offset_y', 0);
-  fd.append('grid_visible', true);
-  fd.append('fog', JSON.stringify({ enabled: false, ops: [] }));
-  const rec = await pb.collection('maps').create(fd);
+  const size = await readImageSize(file);
+  const rec = await pb.collection('maps').create({
+    name: name || file.name.replace(/\.[^.]+$/, ''),
+    ...size,
+    grid_type: 'square',
+    grid_size: 70,
+    grid_offset_x: 0,
+    grid_offset_y: 0,
+    grid_visible: true,
+    fog: { enabled: false, ops: [] },
+  });
+  upsert(game.maps, rec);
+  // the first image is the map itself: in the corner, and locked so it can't be moved by accident
+  await addMapImage(rec.id, file, { locked: true, size });
   if (!game.state?.active_map) await setActiveMap(rec.id);
   return rec;
+}
+
+// ---------------- map images ----------------
+// A map is made of one or more images, each placed, sized and stacked by the DM. The map's
+// width and height follow them: from the top-left corner to the furthest image edge.
+
+/** Adds an image on top of the map's others, at its own pixel size. */
+export async function addMapImage(mapId, file, { x = 0, y = 0, locked = false, size } = {}) {
+  const { width, height } = size || (await readImageSize(file));
+  const order = Math.max(0, ...mapImagesOf(mapId).map((i) => Number(i.order) || 0)) + 1;
+  const fd = new FormData();
+  fd.append('map', mapId);
+  fd.append('image', file);
+  fd.append('name', file.name.replace(/\.[^.]+$/, ''));
+  fd.append('x', x);
+  fd.append('y', y);
+  fd.append('width', width);
+  fd.append('height', height);
+  fd.append('locked', locked);
+  fd.append('order', order);
+  const rec = await pb.collection('map_images').create(fd);
+  upsert(game.mapImages, rec);
+  await fitMapToImages(mapId);
+  return rec;
+}
+
+export async function updateMapImage(id, data) {
+  moveImageLocal(id, data); // optimistic
+  return pb.collection('map_images').update(id, data);
+}
+
+export async function deleteMapImage(id) {
+  const img = game.mapImages.find((i) => i.id === id);
+  remove(game.mapImages, id);
+  await pb.collection('map_images').delete(id);
+  if (img) await fitMapToImages(img.map);
+}
+
+/** Moves an image one step up (dir = 1) or down (dir = -1) the stack. */
+export async function moveMapImageOrder(id, dir) {
+  const img = game.mapImages.find((i) => i.id === id);
+  if (!img) return;
+  const list = mapImagesOf(img.map);
+  const i = list.indexOf(img), j = i + dir;
+  if (j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  // number them 1, 2, 3… again, saving only the ones that changed
+  await Promise.all(list.map((m, k) => (Number(m.order) === k + 1 ? null : updateMapImage(m.id, { order: k + 1 }))));
+}
+
+/** Makes the map exactly big enough for its images (kept as it is when it has none). */
+export async function fitMapToImages(mapId) {
+  const imgs = mapImagesOf(mapId);
+  const map = game.maps.find((m) => m.id === mapId);
+  if (!isDM() || !map || !imgs.length) return;
+  const width = Math.max(...imgs.map((i) => (Number(i.x) || 0) + (Number(i.width) || 0)));
+  const height = Math.max(...imgs.map((i) => (Number(i.y) || 0) + (Number(i.height) || 0)));
+  if (width === map.width && height === map.height) return;
+  Object.assign(map, { width, height }); // optimistic, so the grid and fog follow at once
+  await updateMap(mapId, { width, height });
 }
 
 export async function updateMap(id, data) {
@@ -295,7 +385,7 @@ export async function deleteMap(id) {
   await pb.collection('maps').delete(id);
 }
 
-/** "Move players to this map". */
+/** "Set active": the map every player is on. */
 export async function setActiveMap(mapId) {
   if (!game.state) game.state = await pb.collection('game').create({ active_map: mapId });
   else game.state = await pb.collection('game').update(game.state.id, { active_map: mapId });

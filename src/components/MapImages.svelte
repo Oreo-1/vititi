@@ -1,0 +1,99 @@
+<script>
+  // The images the viewed map is made of (DM): add more, lock, restack, delete. Moving and
+  // resizing happen on the map itself, with the Select tool.
+  import { currentMap, mapImagesOf, addMapImage, updateMapImage, deleteMapImage, moveMapImageOrder } from '../lib/game.svelte.js';
+  import { ui, selectOnly } from '../lib/ui.svelte.js';
+  import { fileUrl } from '../lib/pb.js';
+
+  let map = $derived(currentMap());
+  let list = $derived(map ? mapImagesOf(map.id).reverse() : []); // top of the stack first
+
+  let over = $state(false);
+  let busy = $state(false);
+  let error = $state('');
+
+  // new images go in the map's corner, on top, unlocked and selected, ready to drag into place
+  async function upload(files) {
+    if (!map) return;
+    const id = map.id;
+    error = '';
+    busy = true;
+    try {
+      for (const f of files) {
+        if (!f.type.startsWith('image/')) continue;
+        const rec = await addMapImage(id, f);
+        selectOnly({ images: [rec.id] });
+      }
+    } catch (e) {
+      error = e?.message || String(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function onDrop(e) {
+    e.preventDefault();
+    over = false;
+    upload([...e.dataTransfer.files]);
+  }
+
+  async function run(p) {
+    error = '';
+    try {
+      await p;
+    } catch (e) {
+      error = e?.message || String(e);
+    }
+  }
+
+  function remove(img) {
+    if (confirm(`Delete map image "${img.name || 'image'}"?`)) run(deleteMapImage(img.id));
+  }
+</script>
+
+{#if map}
+  <section class="mb-3">
+    <h2 class="h6">Map images</h2>
+    <div
+      class="drop-zone mb-2"
+      class:over
+      role="region"
+      aria-label="Drop images here to add them to this map"
+      ondragover={(e) => { e.preventDefault(); over = true; }}
+      ondragleave={() => (over = false)}
+      ondrop={onDrop}
+    >
+      <div class="small mb-1">Drop image(s) here to add them to this map, or</div>
+      <input type="file" accept="image/*" multiple class="form-control form-control-sm" disabled={busy}
+        onchange={(e) => { upload([...e.currentTarget.files]); e.currentTarget.value = ''; }} />
+      {#if busy}<div class="small mt-1">Uploading…</div>{/if}
+    </div>
+    {#if error}<div class="alert alert-danger py-1 small">{error}</div>{/if}
+
+    <ul class="list-group list-group-flush mb-1">
+      {#each list as img, i (img.id)}
+        <li class="list-group-item px-1 py-1 d-flex align-items-center gap-2" class:active={ui.selection.images.includes(img.id)}>
+          <button class="btn btn-link btn-sm p-0 text-reset text-decoration-none d-flex align-items-center gap-2 flex-grow-1 text-start" style="min-width:0"
+            title={img.locked ? 'Unlock it to move or resize it on the map' : 'Select it on the map'} disabled={img.locked}
+            onclick={() => { ui.tool = 'select'; selectOnly({ images: [img.id] }); }}>
+            <img class="flex-shrink-0" src={fileUrl(img, img.image, '100x100')} alt="" width="32" height="32" style="object-fit:cover" />
+            <span class="text-truncate">{img.name || 'Image'}</span>
+          </button>
+          <button class="btn btn-sm p-0 border-0" title={img.locked ? 'Locked: click to unlock' : 'Unlocked: click to lock in place'}
+            aria-label="{img.locked ? 'Unlock' : 'Lock'} {img.name || 'image'}" aria-pressed={!!img.locked}
+            onclick={() => run(updateMapImage(img.id, { locked: !img.locked }))}>{img.locked ? '🔒' : '🔓'}</button>
+          <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-secondary py-0 px-1" title="Bring forward" aria-label="Bring {img.name || 'image'} forward" disabled={i === 0}
+              onclick={() => run(moveMapImageOrder(img.id, 1))}>▲</button>
+            <button class="btn btn-outline-secondary py-0 px-1" title="Send backward" aria-label="Send {img.name || 'image'} backward" disabled={i === list.length - 1}
+              onclick={() => run(moveMapImageOrder(img.id, -1))}>▼</button>
+          </div>
+          <button class="btn btn-sm p-0 border-0 text-danger" title="Delete image" aria-label="Delete {img.name || 'image'}" onclick={() => remove(img)}>×</button>
+        </li>
+      {:else}
+        <li class="list-group-item small text-muted px-1">No images: add one above.</li>
+      {/each}
+    </ul>
+    <div class="small text-muted">Map size: {Math.round(map.width)} × {Math.round(map.height)}px (grows to fit the images)</div>
+  </section>
+{/if}

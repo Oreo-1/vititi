@@ -6,16 +6,19 @@
     beginDrag, endDrag, moveTokenLocal, queueTokenUpdate,
     beginDrawingDrag, endDrawingDrag, moveDrawingLocal, queueDrawingUpdate,
     createDrawing, deleteDrawing, createToken, deleteToken,
+    mapImagesOf, canEditMapImages, beginImageDrag, endImageDrag, queueImageUpdate, moveImageLocal,
+    updateMapImage, deleteMapImage, fitMapToImages,
   } from '../lib/game.svelte.js';
   import { isDM } from '../lib/auth.svelte.js';
   import { ui, selectOnly, clearSelection, toggleSelected, isSelected, isAdditive } from '../lib/ui.svelte.js';
-  import { fileUrl } from '../lib/pb.js';
   import * as G from '../lib/geometry.js';
   import Grid from './Grid.svelte';
   import Fog from './Fog.svelte';
   import Token from './Token.svelte';
   import Drawing from './Drawing.svelte';
   import DrawingHandles from './DrawingHandles.svelte';
+  import MapImage from './MapImage.svelte';
+  import ImageHandles from './ImageHandles.svelte';
   import Ruler from './Ruler.svelte';
   import InitiativeTracker from './InitiativeTracker.svelte';
 
@@ -54,6 +57,13 @@
     ui.selection.drawings.length === 1 && !ui.selection.tokens.length
       ? game.drawings.find((d) => d.id === ui.selection.drawings[0])
       : null
+  );
+
+  // the images the map is made of, bottom to top; the DM moves and resizes unlocked ones
+  let images = $derived(map ? mapImagesOf(map.id) : []);
+  let editImages = $derived(canEditMapImages() && ui.tool === 'select');
+  let selectedImage = $derived(
+    ui.selection.images.length === 1 ? images.find((i) => i.id === ui.selection.images[0] && !i.locked) : null
   );
 
   let action = null; // current drag interaction (non-reactive)
@@ -155,6 +165,108 @@
 
   function onDrawingDown(e, d) {
     if (onItemDown(e, 'drawings', d, canEditDrawing(d))) startGroupMove(e, { type: 'drawing', id: d.id });
+  }
+
+  // ---------- map images (DM) ----------
+  // Pressing an unlocked image selects it on its own and drags it; its corner handles resize it.
+
+  function onImageDown(e, img) {
+    if (e.button !== 0 || ui.tool !== 'select' || spaceDown || img.locked) return;
+    e.stopPropagation();
+    selectOnly({ images: [img.id] });
+    startImageEdit(e, img, { mode: 'move' });
+  }
+
+  function onImageHandleDown(e, img, h) {
+    if (e.button !== 0 || spaceDown) return;
+    e.stopPropagation();
+    startImageEdit(e, img, { mode: 'corner', ax: h.ax, ay: h.ay });
+  }
+
+  function startImageEdit(e, img, edit) {
+    el.setPointerCapture(e.pointerId);
+    beginImageDrag(img.id);
+    action = {
+      kind: 'image',
+      id: img.id,
+      mapId: img.map,
+      start: toWorld(e),
+      orig: { x: Number(img.x) || 0, y: Number(img.y) || 0, width: Number(img.width) || 1, height: Number(img.height) || 1 },
+      sx: e.clientX,
+      sy: e.clientY,
+      moved: false,
+      ...edit,
+    };
+  }
+
+  // The image's new place and size for pointer p. It never goes left of or above the map's
+  // corner, so the map only grows right and down. Resizing keeps the aspect ratio unless
+  // `free` (Shift); with snap on, the moved corner lands on the grid (only its x when the
+  // ratio is kept, the height follows).
+  function editedImage(a, p, free) {
+    const o = a.orig;
+    if (a.mode === 'move') {
+      let q = { x: o.x + p.x - a.start.x, y: o.y + p.y - a.start.y };
+      if (ui.snap) q = G.snapCorner(map, q.x, q.y);
+      return { x: Math.max(0, Math.round(q.x)), y: Math.max(0, Math.round(q.y)) };
+    }
+    // corner: the opposite corner (ax, ay) stays put
+    const q = ui.snap ? G.snapCorner(map, p.x, p.y) : p;
+    const left = q.x < a.ax, up = q.y < a.ay;
+    const maxW = left ? a.ax : Infinity, maxH = up ? a.ay : Infinity;
+    const min = G.cellSize(map);
+    let w = Math.abs(q.x - a.ax), h = Math.abs(q.y - a.ay);
+    if (free) {
+      w = Math.min(maxW, Math.max(min, w));
+      h = Math.min(maxH, Math.max(min, h));
+    } else {
+      let k = ui.snap ? w / o.width : Math.max(w / o.width, h / o.height);
+      k = Math.max(k, min / o.width, min / o.height);
+      k = Math.min(k, maxW / o.width, maxH / o.height);
+      w = o.width * k;
+      h = o.height * k;
+    }
+    w = Math.round(w); // whole pixels are plenty for map art
+    h = Math.round(h);
+    return { x: left ? a.ax - w : a.ax, y: up ? a.ay - h : a.ay, width: w, height: h };
+  }
+
+  function updateImageEdit(a, e) {
+    // ignore the tiny jitter of a plain click, so selecting never nudges or re-snaps it
+    if (!a.moved && Math.hypot(e.clientX - a.sx, e.clientY - a.sy) < 3) return;
+    a.moved = true;
+    const next = editedImage(a, toWorld(e), e.shiftKey);
+    const img = images.find((i) => i.id === a.id);
+    if (!img || Object.entries(next).every(([k, v]) => img[k] === v)) return;
+    moveImageLocal(a.id, next);
+    queueImageUpdate(a.id, next); // live sync while dragging
+  }
+
+  function finishImageEdit(a) {
+    endImageDrag(a.id);
+    if (a.moved) fitMapToImages(a.mapId).catch(report);
+  }
+
+  function cancelImageEdit(a) {
+    moveImageLocal(a.id, a.orig);
+    if (a.moved) queueImageUpdate(a.id, a.orig);
+    finishImageEdit(a);
+  }
+
+  function lockImage(img) {
+    clearSelection();
+    updateMapImage(img.id, { locked: true }).catch(report);
+  }
+
+  async function removeImage(img) {
+    if (!confirm(`Delete map image "${img.name || 'image'}"?`)) return;
+    clearSelection();
+    await deleteMapImage(img.id).catch(report);
+  }
+
+  function report(err) {
+    console.error(err);
+    alert('Could not save: ' + (err?.message || err));
   }
 
   // ---------- moving the selection ----------
@@ -367,6 +479,10 @@
       updateDrawingEdit(action, e);
       return;
     }
+    if (action.kind === 'image') {
+      updateImageEdit(action, e);
+      return;
+    }
     if (action.kind === 'group') {
       updateGroupMove(action, e);
       return;
@@ -407,6 +523,10 @@
       endDrawingDrag(a.id);
       return;
     }
+    if (a.kind === 'image') {
+      finishImageEdit(a);
+      return;
+    }
     if (!pv || a.kind === 'pan' || a.kind === 'measure') return;
     if (Math.hypot(pv.x2 - pv.x1, pv.y2 - pv.y1) < 2) return;
 
@@ -436,11 +556,13 @@
       preview = null;
       if (action?.kind === 'drawing') cancelDrawingEdit(action);
       if (action?.kind === 'group') cancelGroupMove(action);
+      if (action?.kind === 'image') cancelImageEdit(action);
       action = null;
       panning = false;
       clearSelection();
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       if (action) return; // not in the middle of a drag
+      if (selectedImage && canEditMapImages()) return removeImage(selectedImage);
       const drawings = game.drawings.filter((d) => isSelected('drawings', d.id) && canDeleteDrawing(d));
       const tokens = dm ? game.tokens.filter((t) => isSelected('tokens', t.id)) : [];
       if (!drawings.length && !tokens.length) return;
@@ -512,8 +634,10 @@
         </clipPath>
       </defs>
       <g transform="translate({cam.x} {cam.y}) scale({cam.zoom})">
-        <!-- 1. map layer -->
-        <image href={fileUrl(map, map.image)} x="0" y="0" width={W} height={H} preserveAspectRatio="none" />
+        <!-- 1. the map's images, bottom to top -->
+        {#each images as img (img.id)}
+          <MapImage {img} interactive={editImages && !img.locked} onpointerdown={(e) => onImageDown(e, img)} />
+        {/each}
 
         <!-- 2. grid -->
         {#if map.grid_visible}
@@ -562,7 +686,20 @@
           {/key}
         {/if}
 
-        <!-- 7. live previews -->
+        <!-- 7. handles for the selected map image (DM) -->
+        {#if selectedImage && editImages}
+          {#key selectedImage.id}
+            <ImageHandles
+              img={selectedImage}
+              zoom={cam.zoom}
+              onhandledown={(e, h) => onImageHandleDown(e, selectedImage, h)}
+              onlock={() => lockImage(selectedImage)}
+              ondelete={() => removeImage(selectedImage)}
+            />
+          {/key}
+        {/if}
+
+        <!-- 8. live previews -->
         {#if preview}
           {#if preview.kind === 'measure'}
             <Ruler a={{ x: preview.x1, y: preview.y1 }} b={{ x: preview.x2, y: preview.y2 }} {map} zoom={cam.zoom} rule={ui.measureRule} />
