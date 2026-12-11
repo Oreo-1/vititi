@@ -36,6 +36,9 @@ export function glide(target, instant, path) {
   return pos;
 }
 
+/** A glide `path` that turns `rotation` the short way round (350° → 10° is +20°, not −340°). */
+export const shortTurn = (to, from) => ({ ...to, rotation: from.rotation + ((((to.rotation - from.rotation) % 360) + 540) % 360) - 180 });
+
 /**
  * A drawing (AoE) with its corners and angle gliding; our own edits and the live preview
  * (no id) stay instant. Angles turn the short way round (350° → 10° is +20°, not −340°).
@@ -50,7 +53,7 @@ export function glideDrawing(record, isOwnEdit) {
       return { x1: Number(d.x1), y1: Number(d.y1), x2: Number(d.x2), y2: Number(d.y2), rotation: Number(d.rotation) || 0 };
     },
     () => { const id = record().id; return !id || isOwnEdit(id); },
-    (to, from) => ({ ...to, rotation: from.rotation + ((((to.rotation - from.rotation) % 360) + 540) % 360) - 180 }),
+    shortTurn,
   );
   const shown = $derived({ ...record(), ...pos.current });
   return { get current() { return shown; } };

@@ -1,7 +1,7 @@
 // Central client-side state + PocketBase realtime sync.
 import { pb, fileUrl } from './pb.js';
 import { auth, isDM, USERS } from './auth.svelte.js';
-import { cellSize } from './geometry.js';
+import { cellSize, imageBounds } from './geometry.js';
 
 export const game = $state({
   maps: [],
@@ -361,16 +361,33 @@ export async function moveMapImageOrder(id, dir) {
   await Promise.all(list.map((m, k) => (Number(m.order) === k + 1 ? null : updateMapImage(m.id, { order: k + 1 }))));
 }
 
-/** Makes the map exactly big enough for its images (kept as it is when it has none). */
+/**
+ * Makes the map just big enough for its images (rotated corners included), but never smaller
+ * than its minimum size. A map with neither images nor a minimum keeps its size.
+ */
 export async function fitMapToImages(mapId) {
   const imgs = mapImagesOf(mapId);
   const map = game.maps.find((m) => m.id === mapId);
-  if (!isDM() || !map || !imgs.length) return;
-  const width = Math.max(...imgs.map((i) => (Number(i.x) || 0) + (Number(i.width) || 0)));
-  const height = Math.max(...imgs.map((i) => (Number(i.y) || 0) + (Number(i.height) || 0)));
+  if (!isDM() || !map) return;
+  const minW = Number(map.min_width) || 0, minH = Number(map.min_height) || 0;
+  if (!imgs.length && !minW && !minH) return;
+  const boxes = imgs.map(imageBounds);
+  // (an axis with nothing to fit, e.g. only a minimum height set, keeps its size)
+  const width = Math.ceil(Math.max(minW, ...boxes.map((b) => b.maxX))) || map.width;
+  const height = Math.ceil(Math.max(minH, ...boxes.map((b) => b.maxY))) || map.height;
   if (width === map.width && height === map.height) return;
   Object.assign(map, { width, height }); // optimistic, so the grid and fog follow at once
   await updateMap(mapId, { width, height });
+}
+
+/** The map's minimum size in px (0 = none); it still grows past it to fit its images. */
+export async function setMapMinSize(mapId, w, h) {
+  const map = game.maps.find((m) => m.id === mapId);
+  if (!map) return;
+  const data = { min_width: Math.max(0, Math.round(Number(w) || 0)), min_height: Math.max(0, Math.round(Number(h) || 0)) };
+  Object.assign(map, data); // optimistic
+  await updateMap(mapId, data);
+  await fitMapToImages(mapId);
 }
 
 export async function updateMap(id, data) {

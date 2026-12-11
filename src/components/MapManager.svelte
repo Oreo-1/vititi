@@ -73,7 +73,7 @@
     ondragleave={() => (over = false)}
     ondrop={onDrop}
   >
-    <div class="small mb-1">Drop image(s) here to create maps, or</div>
+    <div class="small mb-1">Drop image(s) here to create maps</div>
     <input type="file" accept="image/*" multiple class="form-control form-control-sm" disabled={busy}
       onchange={(e) => { upload([...e.currentTarget.files]); e.currentTarget.value = ''; }} />
     {#if busy}<div class="small mt-1">Uploading…</div>{/if}

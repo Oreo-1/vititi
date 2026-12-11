@@ -145,13 +145,29 @@ export function rotatePoint(x, y, cx, cy, deg) {
   return { x: cx + dx * c - dy * s, y: cy + dx * s + dy * c };
 }
 
+/** Corners of box (x, y, w, h) turned deg clockwise around its centre: top-left, top-right, bottom-right, bottom-left before turning. */
+export function boxCorners(x, y, w, h, deg) {
+  const cx = x + w / 2, cy = y + h / 2;
+  return [
+    [x, y], [x + w, y], [x + w, y + h], [x, y + h],
+  ].map(([px, py]) => rotatePoint(px, py, cx, cy, deg));
+}
+
 /** World corners of a (possibly rotated) rectangle drawing: top-left, top-right, bottom-right, bottom-left before rotating. */
 export function rectCorners(d) {
   const r = rectFromPoints(d.x1, d.y1, d.x2, d.y2);
-  const cx = r.x + r.w / 2, cy = r.y + r.h / 2, rot = rotationOf(d);
-  return [
-    [r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h],
-  ].map(([x, y]) => rotatePoint(x, y, cx, cy, rot));
+  return boxCorners(r.x, r.y, r.w, r.h, rotationOf(d));
+}
+
+/** World corners of a (possibly rotated) map image; x/y/width/height are its unturned box. */
+export const imageCorners = (img) =>
+  boxCorners(Number(img.x) || 0, Number(img.y) || 0, Number(img.width) || 0, Number(img.height) || 0, rotationOf(img));
+
+/** The axis-aligned box around a (possibly rotated) map image, as drawn. */
+export function imageBounds(img) {
+  const c = imageCorners(img);
+  const xs = c.map((p) => p.x), ys = c.map((p) => p.y);
+  return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
 }
 
 /** A rectangle's side lengths in px as seen on the map: swapped when it's turned nearer sideways than upright. */

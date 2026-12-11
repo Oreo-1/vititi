@@ -1,7 +1,7 @@
 <script>
-  // One of the images a map is made of. When the DM moves or resizes it, it glides on
+  // One of the images a map is made of. When the DM moves, resizes or turns it, it glides on
   // everyone else's screen; the DM's own drag stays instant.
-  import { glide } from '../lib/glide.svelte.js';
+  import { glide, shortTurn } from '../lib/glide.svelte.js';
   import { isDraggingImage } from '../lib/game.svelte.js';
   import { fileUrl } from '../lib/pb.js';
 
@@ -9,8 +9,15 @@
   let { img, interactive = false, onpointerdown } = $props();
 
   const pos = glide(
-    () => ({ x: Number(img.x) || 0, y: Number(img.y) || 0, width: Number(img.width) || 0, height: Number(img.height) || 0 }),
+    () => ({
+      x: Number(img.x) || 0,
+      y: Number(img.y) || 0,
+      width: Number(img.width) || 0,
+      height: Number(img.height) || 0,
+      rotation: Number(img.rotation) || 0,
+    }),
     () => isDraggingImage(img.id),
+    shortTurn,
   );
   let p = $derived(pos.current);
 </script>
@@ -23,6 +30,7 @@
   y={p.y}
   width={p.width}
   height={p.height}
+  transform={p.rotation ? `rotate(${p.rotation} ${p.x + p.width / 2} ${p.y + p.height / 2})` : null}
   preserveAspectRatio="none"
   pointer-events={interactive ? 'all' : 'none'}
   style:cursor={interactive ? 'move' : null}

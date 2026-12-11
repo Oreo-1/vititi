@@ -1,7 +1,8 @@
 <script>
   // The images the viewed map is made of (DM): add more, lock, restack, delete. Moving and
   // resizing happen on the map itself, with the Select tool.
-  import { currentMap, mapImagesOf, addMapImage, updateMapImage, deleteMapImage, moveMapImageOrder } from '../lib/game.svelte.js';
+  import { currentMap, mapImagesOf, addMapImage, updateMapImage, deleteMapImage, moveMapImageOrder, setMapMinSize } from '../lib/game.svelte.js';
+  import { cellSize, rotationOf } from '../lib/geometry.js';
   import { ui, selectOnly } from '../lib/ui.svelte.js';
   import { fileUrl } from '../lib/pb.js';
 
@@ -74,6 +75,15 @@
     else if (e.key === 'Escape') renamingId = '';
   }
 
+  // the minimum map size (px); blank or 0 = none. The map still grows to fit its images.
+  let minW = $derived(Number(map?.min_width) || 0);
+  let minH = $derived(Number(map?.min_height) || 0);
+  const cells = (px) => Math.round((px / cellSize(map)) * 10) / 10;
+
+  function saveMin(w, h) {
+    run(setMapMinSize(map.id, w, h));
+  }
+
   function focusAndSelect(input) {
     input.focus();
     input.select();
@@ -92,7 +102,7 @@
       ondragleave={() => (over = false)}
       ondrop={onDrop}
     >
-      <div class="small mb-1">Drop image(s) here to add them to this map, or</div>
+      <div class="small mb-1">Drop image(s) here to add them to this map</div>
       <input type="file" accept="image/*" multiple class="form-control form-control-sm" disabled={busy}
         onchange={(e) => { upload([...e.currentTarget.files]); e.currentTarget.value = ''; }} />
       {#if busy}<div class="small mt-1">Uploading…</div>{/if}
@@ -116,6 +126,7 @@
             <button class="btn btn-link btn-sm p-0 border-0 text-reset text-decoration-none flex-grow-1 text-truncate text-start" style="min-width:0"
               title="Click to rename" aria-label="Rename {img.name || 'image'}" onclick={() => startRename(img)}>{img.name || 'Image'}</button>
           {/if}
+          {#if rotationOf(img) && renamingId !== img.id}<span class="small text-muted flex-shrink-0" title="Turned {rotationOf(img)}°">↻{rotationOf(img)}°</span>{/if}
           <button class="btn btn-sm p-0 border-0" title={img.locked ? 'Locked: click to unlock' : 'Unlocked: click to lock in place'}
             aria-label="{img.locked ? 'Unlock' : 'Lock'} {img.name || 'image'}" aria-pressed={!!img.locked}
             onclick={() => run(updateMapImage(img.id, { locked: !img.locked }))}>{img.locked ? '🔒' : '🔓'}</button>
@@ -131,6 +142,18 @@
         <li class="list-group-item small text-muted px-1">No images: add one above.</li>
       {/each}
     </ul>
-    <div class="small text-muted">Map size: {Math.round(map.width)} × {Math.round(map.height)}px (grows to fit the images)</div>
+    <div class="small text-muted">Map size: {Math.round(map.width)} × {Math.round(map.height)}px (fits the images, never smaller than the minimum)</div>
+    <div class="input-group input-group-sm mt-1">
+      <span class="input-group-text">Minimum</span>
+      <input type="number" min="0" step="1" class="form-control" aria-label="Minimum map width (px)" placeholder="none"
+        value={minW || ''} onchange={(e) => saveMin(e.currentTarget.value, minH)} />
+      <span class="input-group-text">×</span>
+      <input type="number" min="0" step="1" class="form-control" aria-label="Minimum map height (px)" placeholder="none"
+        value={minH || ''} onchange={(e) => saveMin(minW, e.currentTarget.value)} />
+      <span class="input-group-text">px</span>
+    </div>
+    <div class="form-text mt-0">
+      {#if minW || minH}≈ {cells(minW)} × {cells(minH)} cells. {/if}Leave blank for no minimum; the map still grows to fit its images.
+    </div>
   </section>
 {/if}

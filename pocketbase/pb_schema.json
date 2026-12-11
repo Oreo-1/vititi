@@ -236,6 +236,30 @@
         "onlyInt": false
       },
       {
+        "id": "number_min_width",
+        "name": "min_width",
+        "type": "number",
+        "system": false,
+        "hidden": false,
+        "presentable": false,
+        "required": false,
+        "min": null,
+        "max": null,
+        "onlyInt": false
+      },
+      {
+        "id": "number_min_height",
+        "name": "min_height",
+        "type": "number",
+        "system": false,
+        "hidden": false,
+        "presentable": false,
+        "required": false,
+        "min": null,
+        "max": null,
+        "onlyInt": false
+      },
+      {
         "id": "select_grid_type",
         "name": "grid_type",
         "type": "select",
@@ -443,6 +467,18 @@
       {
         "id": "number_height",
         "name": "height",
+        "type": "number",
+        "system": false,
+        "hidden": false,
+        "presentable": false,
+        "required": false,
+        "min": null,
+        "max": null,
+        "onlyInt": false
+      },
+      {
+        "id": "number_mi_rotation",
+        "name": "rotation",
         "type": "number",
         "system": false,
         "hidden": false,
