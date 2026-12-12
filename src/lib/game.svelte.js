@@ -468,6 +468,15 @@ export async function updateDrawing(id, data) {
   return pb.collection('drawings').update(id, data);
 }
 
+/**
+ * Recolours drawings (AoEs). With save off it only previews the colour on this screen, e.g.
+ * while the colour picker is being dragged; with save on it stores it for everyone.
+ */
+export async function recolorDrawings(list, color, save = true) {
+  for (const d of list) moveDrawingLocal(d.id, { color });
+  if (save) await Promise.all(list.map((d) => updateDrawing(d.id, { color })));
+}
+
 export async function deleteDrawing(id) {
   return pb.collection('drawings').delete(id);
 }

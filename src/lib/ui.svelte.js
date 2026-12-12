@@ -1,3 +1,5 @@
+import { isDM } from './auth.svelte.js';
+
 // Local-only UI state (not synced).
 export const ui = $state({
   tool: 'select', // select | measure | aoe | fog-reveal | fog-hide
@@ -19,6 +21,17 @@ export const TOOLS = [
   { id: 'fog-reveal', label: 'Reveal Fog', dmOnly: true },
   { id: 'fog-hide', label: 'Hide Fog', dmOnly: true },
 ];
+
+/** Reset per-user UI state so nothing (e.g. a DM-only tool) carries over to the next user. */
+export function resetForUserChange() {
+  ui.tool = 'select';
+  clearSelection();
+}
+
+export function enforceToolAccess() {
+  const tool = TOOLS.find((t) => t.id === ui.tool);
+  if (tool?.dmOnly && !isDM()) ui.tool = 'select';
+}
 
 // ---------------- selection ----------------
 
