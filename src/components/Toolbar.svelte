@@ -35,6 +35,7 @@
       <option value="circle">Full circle</option>
       <option value="half">Half circle</option>
       <option value="quarter">Quarter circle</option>
+      <option value="cone">Cone</option>
       <option value="rect">Rectangle</option>
     </select>
   {/if}

@@ -774,6 +774,7 @@
           "circle",
           "half",
           "quarter",
+          "cone",
           "rect"
         ]
       },

@@ -583,7 +583,10 @@
 
     try {
       if (a.kind === 'aoe') {
-        await createDrawing({ shape: pv.shape, x1: pv.x1, y1: pv.y1, x2: pv.x2, y2: pv.y2, color: ui.color });
+        const rec = await createDrawing({ shape: pv.shape, x1: pv.x1, y1: pv.y1, x2: pv.x2, y2: pv.y2, color: ui.color });
+        // hand over to Select / Move with the new area selected, ready to adjust
+        ui.tool = 'select';
+        selectOnly({ drawings: [rec.id] });
       } else if (a.kind === 'fog') {
         await addFogOp(map, { type: a.mode, ...G.rectFromPoints(pv.x1, pv.y1, pv.x2, pv.y2) });
       }
@@ -786,7 +789,7 @@
     >
       <img src={ui.fullscreen ? fullscreenExitIcon : fullscreenEnterIcon} alt="" width="18" height="18" class="d-block" />
     </button>
-    {#if map && !ui.fullscreen}
+    {#if map}
       <button class="btn btn-sm btn-light" onpointerdown={(e) => e.stopPropagation()} onclick={fit} title="Fit map" aria-label="Fit map">
         <img src={fitMapIcon} alt="" width="18" height="18" class="d-block" />
       </button>

@@ -3,7 +3,7 @@ import { isDM } from './auth.svelte.js';
 // Local-only UI state (not synced).
 export const ui = $state({
   tool: 'select', // select | measure | aoe | fog-reveal | fog-hide
-  aoeShape: 'circle', // circle | half | quarter | rect (saved as the drawing's shape)
+  aoeShape: 'circle', // circle | half | quarter | cone | rect (saved as the drawing's shape)
   snap: false,
   measureRule: 'euclid', // 5e | alt | euclid
   color: '#ff3b30',

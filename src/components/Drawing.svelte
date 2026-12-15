@@ -1,5 +1,5 @@
 <script>
-  // Renders an AoE: circle/half/quarter, or a rectangle.
+  // Renders an AoE: circle/half/quarter/cone, or a rectangle.
   import { aoePath, rectFromPoints, pxToFt, isRect, rotationOf, rectSides } from '../lib/geometry.js';
   import { isDraggingDrawing } from '../lib/game.svelte.js';
   import { glideDrawing } from '../lib/glide.svelte.js';
@@ -13,7 +13,7 @@
   let fs = $derived(14 / zoom);
   let rect = $derived(rectFromPoints(d.x1, d.y1, d.x2, d.y2));
   let radiusFt = $derived(Math.round(pxToFt(map, Math.hypot(d.x2 - d.x1, d.y2 - d.y1))));
-  let shapeLabel = $derived({ circle: 'radius', half: 'half-circle', quarter: 'quarter-circle' }[d.shape] || '');
+  let shapeLabel = $derived({ circle: 'radius', half: 'half-circle', quarter: 'quarter-circle', cone: 'cone' }[d.shape] || '');
   let dash = $derived(selected ? `${6 / zoom} ${4 / zoom}` : null);
   let prefix = $derived(d.name ? `${d.name} · ` : '');
   let rot = $derived(rotationOf(d));

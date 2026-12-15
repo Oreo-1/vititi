@@ -115,7 +115,10 @@ export function cellSize(map) {
 
 // ---------- shapes ----------
 
-/** SVG path for an AoE. shape: 'circle' | 'half' | 'quarter'. (x1,y1)=origin, (x2,y2)=direction/radius. */
+/**
+ * SVG path for an AoE. shape: 'circle' | 'half' | 'quarter' | 'cone'. (x1,y1)=origin,
+ * (x2,y2)=direction/radius (for a cone: the middle of its far end, so the radius is its length).
+ */
 export function aoePath(shape, x1, y1, x2, y2, radiusOverride) {
   const r = radiusOverride ?? Math.hypot(x2 - x1, y2 - y1);
   if (r <= 0) return '';
@@ -123,6 +126,13 @@ export function aoePath(shape, x1, y1, x2, y2, radiusOverride) {
     return `M ${x1 - r} ${y1} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
   }
   const ang = Math.atan2(y2 - y1, x2 - x1);
+  if (shape === 'cone') {
+    // D&D cone: as wide as it is far from the origin at every point, so the far end is a
+    // straight edge as wide as the cone is long (half of it to each side).
+    const ex = x1 + r * Math.cos(ang), ey = y1 + r * Math.sin(ang);
+    const px = (-Math.sin(ang) * r) / 2, py = (Math.cos(ang) * r) / 2;
+    return `M ${x1} ${y1} L ${ex - px} ${ey - py} L ${ex + px} ${ey + py} Z`;
+  }
   const half = shape === 'half' ? Math.PI / 2 : Math.PI / 4;
   const a0 = ang - half, a1 = ang + half;
   const sx = x1 + r * Math.cos(a0), sy = y1 + r * Math.sin(a0);
@@ -130,7 +140,7 @@ export function aoePath(shape, x1, y1, x2, y2, radiusOverride) {
   return `M ${x1} ${y1} L ${sx} ${sy} A ${r} ${r} 0 0 1 ${ex} ${ey} Z`;
 }
 
-/** Rectangles have shape 'rect'; every other shape is a circle, half or quarter AoE. */
+/** Rectangles have shape 'rect'; every other shape is a circle, half or quarter circle, or cone AoE. */
 export const isRect = (d) => d.shape === 'rect';
 
 /** A drawing's rotation in degrees, clockwise around its centre (only rectangles use it). */
