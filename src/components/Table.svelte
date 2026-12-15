@@ -21,6 +21,10 @@
   import ImageHandles from './ImageHandles.svelte';
   import Ruler from './Ruler.svelte';
   import InitiativeTracker from './InitiativeTracker.svelte';
+  // swap these files to change the icons
+  import fitMapIcon from '../assets/icons/fit-map.svg';
+  import sidebarShowIcon from '../assets/icons/sidebar-show.svg';
+  import sidebarHideIcon from '../assets/icons/sidebar-hide.svg';
 
   let el;
   let cw = $state(0);
@@ -752,7 +756,9 @@
     <div class="position-absolute bottom-0 end-0 p-1 small text-white-50 text-end" style="pointer-events:none">
       Zoom {Math.round(cam.zoom * 100)}% · wheel = zoom · right/middle drag or Space+drag = pan · Shift+click/drag = add to selection
     </div>
-    <button class="btn btn-sm btn-light position-absolute top-0 start-0 m-2" onpointerdown={(e) => e.stopPropagation()} onclick={fit}>Fit map</button>
+    <button class="btn btn-sm btn-light position-absolute top-0 start-0 m-2" onpointerdown={(e) => e.stopPropagation()} onclick={fit} title="Fit map" aria-label="Fit map">
+      <img src={fitMapIcon} alt="" width="18" height="18" class="d-block" />
+    </button>
     <InitiativeTracker />
   {/if}
   <!-- outside the map check: the DM needs the sidebar to upload the first map -->
@@ -762,7 +768,9 @@
     aria-expanded={ui.sidebarOpen}
     onpointerdown={(e) => e.stopPropagation()}
     onclick={() => (ui.sidebarOpen = !ui.sidebarOpen)}
+    title={ui.sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+    aria-label={ui.sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
   >
-    {ui.sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+    <img src={ui.sidebarOpen ? sidebarHideIcon : sidebarShowIcon} alt="" width="18" height="18" class="d-block" />
   </button>
 </div>
