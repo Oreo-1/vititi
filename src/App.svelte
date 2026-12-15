@@ -1,7 +1,7 @@
 <script>
   import { auth } from './lib/auth.svelte.js';
   import { game, startSync, stopSync } from './lib/game.svelte.js';
-  import { resetForUserChange, enforceToolAccess } from './lib/ui.svelte.js';
+  import { ui, resetForUserChange, enforceToolAccess } from './lib/ui.svelte.js';
   import Login from './components/Login.svelte';
   import Toolbar from './components/Toolbar.svelte';
   import Table from './components/Table.svelte';
@@ -26,7 +26,7 @@
   <Login />
 {:else}
   <div class="vtt-root">
-    <Toolbar />
+    {#if !ui.fullscreen}<Toolbar />{/if}
     {#if game.error}
       <div class="alert alert-danger m-2">PocketBase error: {game.error}</div>
     {/if}

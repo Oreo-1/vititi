@@ -11,6 +11,7 @@ export const ui = $state({
   // Shift+click), or one map image (DM; only ever on its own)
   selection: { tokens: [], drawings: [], images: [] },
   sidebarOpen: true,
+  fullscreen: false, // hide every UI element, leaving only the map and the button to come back
   initiativeOpen: true,
 });
 

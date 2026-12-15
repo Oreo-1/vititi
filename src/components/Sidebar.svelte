@@ -9,7 +9,7 @@
   import DrawingList from './DrawingList.svelte';
 </script>
 
-<aside id="vtt-sidebar" class="vtt-sidebar p-2" class:d-none={!ui.sidebarOpen}>
+<aside id="vtt-sidebar" class="vtt-sidebar p-2" class:d-none={!ui.sidebarOpen || ui.fullscreen}>
   {#if !game.ready && !game.error}
     <div class="text-muted small">Connecting…</div>
   {/if}

@@ -1,6 +1,6 @@
 <script>
   // The interactive viewport: camera, layers, and all pointer tools.
-  import { untrack } from 'svelte';
+  import { untrack, tick } from 'svelte';
   import {
     game, currentMap, fogOf, addFogOp, canMoveToken, canEditDrawing, canDeleteDrawing,
     beginDrag, endDrag, moveTokenLocal, queueTokenUpdate,
@@ -25,6 +25,8 @@
   import fitMapIcon from '../assets/icons/fit-map.svg';
   import sidebarShowIcon from '../assets/icons/sidebar-show.svg';
   import sidebarHideIcon from '../assets/icons/sidebar-hide.svg';
+  import fullscreenEnterIcon from '../assets/icons/fullscreen-enter.svg';
+  import fullscreenExitIcon from '../assets/icons/fullscreen-exit.svg';
 
   let el;
   let cw = $state(0);
@@ -89,6 +91,17 @@
     if (!map) return;
     const z = Math.min(cw / W, ch / H) * 0.95 || 1;
     cam = { zoom: z, x: (cw - W * z) / 2, y: (ch - H * z) / 2 };
+  }
+
+  // Going in or out of fullscreen resizes the table: re-centre the map on the new size. Read
+  // the size straight away (forcing layout) rather than waiting for the clientWidth binding.
+  async function toggleFullscreen() {
+    ui.fullscreen = !ui.fullscreen;
+    await tick();
+    if (!el) return;
+    cw = el.clientWidth;
+    ch = el.clientHeight;
+    fit();
   }
 
   function toWorld(e) {
@@ -753,24 +766,45 @@
         {/if}
       </g>
     </svg>
-    <div class="position-absolute bottom-0 end-0 p-1 small text-white-50 text-end" style="pointer-events:none">
-      Zoom {Math.round(cam.zoom * 100)}% · wheel = zoom · right/middle drag or Space+drag = pan · Shift+click/drag = add to selection
-    </div>
-    <button class="btn btn-sm btn-light position-absolute top-0 start-0 m-2" onpointerdown={(e) => e.stopPropagation()} onclick={fit} title="Fit map" aria-label="Fit map">
-      <img src={fitMapIcon} alt="" width="18" height="18" class="d-block" />
-    </button>
-    <InitiativeTracker />
+    {#if !ui.fullscreen}
+      <div class="position-absolute bottom-0 end-0 p-1 small text-white-50 text-end" style="pointer-events:none">
+        Zoom {Math.round(cam.zoom * 100)}% · wheel = zoom · right/middle drag or Space+drag = pan · Shift+click/drag = add to selection
+      </div>
+      <InitiativeTracker />
+    {/if}
   {/if}
   <!-- outside the map check: the DM needs the sidebar to upload the first map -->
-  <button
-    class="btn btn-sm btn-light position-absolute top-0 end-0 m-2"
-    aria-controls="vtt-sidebar"
-    aria-expanded={ui.sidebarOpen}
-    onpointerdown={(e) => e.stopPropagation()}
-    onclick={() => (ui.sidebarOpen = !ui.sidebarOpen)}
-    title={ui.sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-    aria-label={ui.sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-  >
-    <img src={ui.sidebarOpen ? sidebarHideIcon : sidebarShowIcon} alt="" width="18" height="18" class="d-block" />
-  </button>
+  <!-- top left: fullscreen, with Fit map below it -->
+  <div class="position-absolute top-0 start-0 m-2 d-flex flex-column gap-1">
+    <button
+      class="btn btn-sm btn-light"
+      aria-pressed={ui.fullscreen}
+      onpointerdown={(e) => e.stopPropagation()}
+      onclick={toggleFullscreen}
+      title={ui.fullscreen ? 'Exit fullscreen' : 'Fullscreen (hide everything but the map)'}
+      aria-label={ui.fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+    >
+      <img src={ui.fullscreen ? fullscreenExitIcon : fullscreenEnterIcon} alt="" width="18" height="18" class="d-block" />
+    </button>
+    {#if map && !ui.fullscreen}
+      <button class="btn btn-sm btn-light" onpointerdown={(e) => e.stopPropagation()} onclick={fit} title="Fit map" aria-label="Fit map">
+        <img src={fitMapIcon} alt="" width="18" height="18" class="d-block" />
+      </button>
+    {/if}
+  </div>
+  {#if !ui.fullscreen}
+    <div class="position-absolute top-0 end-0 m-2">
+      <button
+        class="btn btn-sm btn-light"
+        aria-controls="vtt-sidebar"
+        aria-expanded={ui.sidebarOpen}
+        onpointerdown={(e) => e.stopPropagation()}
+        onclick={() => (ui.sidebarOpen = !ui.sidebarOpen)}
+        title={ui.sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+        aria-label={ui.sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+      >
+        <img src={ui.sidebarOpen ? sidebarHideIcon : sidebarShowIcon} alt="" width="18" height="18" class="d-block" />
+      </button>
+    </div>
+  {/if}
 </div>

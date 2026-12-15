@@ -267,7 +267,7 @@
 <style>
   .vtt-initiative {
     width: 240px;
-    max-height: calc(100% - 4rem); /* stays clear of the Fit map button */
+    max-height: calc(100% - 6rem); /* stays clear of the fullscreen + Fit map buttons */
     display: flex;
     flex-direction: column;
     opacity: 1;
