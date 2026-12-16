@@ -32,8 +32,8 @@
 </script>
 
 {#if map}
-  <section class="mb-3">
-    <h2 class="h6">Map settings</h2>
+  <section>
+    <h3 class="h6">Map settings</h3>
     <div class="form-check form-switch">
       <input class="form-check-input" type="checkbox" id="gridvis" bind:checked={form.grid_visible} onchange={save} />
       <label class="form-check-label" for="gridvis">Show grid</label>
@@ -60,7 +60,7 @@
       </div>
     </div>
 
-    <h2 class="h6">Fog of war</h2>
+    <h3 class="h6">Fog of war</h3>
     <div class="form-check form-switch">
       <input class="form-check-input" type="checkbox" id="fogon" checked={fog.enabled}
         onchange={(e) => setFog(map, { ...fog, enabled: e.currentTarget.checked })} />

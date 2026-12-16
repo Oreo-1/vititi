@@ -61,8 +61,8 @@
   }
 </script>
 
-<section class="mb-3">
-  <h2 class="h6">Maps</h2>
+<section>
+  <h3 class="h6">Maps</h3>
 
   <div
     class="drop-zone mb-2"

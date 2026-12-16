@@ -176,156 +176,157 @@
   </div>
 {/snippet}
 
-<section class="mb-3">
-  <h2 class="h6">Tokens</h2>
-
-  {#if selected}
-    <div class="card card-body p-2 mb-2">
-      {#if dm}
-        {@render nameField()}
-        <div class="mb-1">
-          <label class="form-label small mb-0" for="tsize">Size (cells)</label>
-          <input id="tsize" type="number" min="0.25" step="0.25" class="form-control form-control-sm" value={selected.size}
-            onchange={(e) => patch({ size: Number(e.currentTarget.value) || 1 })} />
-        </div>
-        <div class="form-check form-switch">
-          <input class="form-check-input" type="checkbox" id="thid" checked={selected.hidden} onchange={(e) => patch({ hidden: e.currentTarget.checked })} />
-          <label class="form-check-label" for="thid">👻 Hidden from players</label>
-        </div>
-        <div class="form-check form-switch">
-          <input class="form-check-input" type="checkbox" id="tanyone" checked={!!selected.anyone_can_move} onchange={(e) => patch({ anyone_can_move: e.currentTarget.checked })} />
-          <label class="form-check-label" for="tanyone">🔓 Anyone can move</label>
-        </div>
-        <div class="form-check form-switch">
-          <input class="form-check-input" type="checkbox" id="tdead" checked={selected.deceased} onchange={(e) => patch({ deceased: e.currentTarget.checked })} />
-          <label class="form-check-label" for="tdead">💀 Fallen</label>
-        </div>
-        <div class="mb-1">
-          <div class="form-label small mb-0">👤 Assigned players</div>
-          {#if game.players.length}
-            <div class="border rounded px-2 py-1" style="max-height: 9rem; overflow-y: auto">
-              {#each game.players as p (p.id)}
-                <div class="form-check mb-0">
-                  <input class="form-check-input" type="checkbox" id="towner-{p.id}" checked={owners.includes(p.id)}
-                    onchange={(e) => setOwner(p.id, e.currentTarget.checked)} />
-                  <label class="form-check-label small" for="towner-{p.id}">{p.name || '(unnamed)'}</label>
-                </div>
-              {/each}
-            </div>
-            <div class="form-text mt-0">
-              {#if selected.anyone_can_move && ownerNames}🔓 Any player can move it. Only {ownerNames} can rename it and change its image.
-              {:else if selected.anyone_can_move}🔓 Any player can move it.
-              {:else if ownerNames}Only {ownerNames} (and you) can move it, rename it or change its image.
-              {:else}Nobody assigned: only you can move it.{/if}
-            </div>
-          {:else}
-            <div class="small text-muted">No player accounts yet.</div>
-          {/if}
-        </div>
-        <div class="mb-1">
-          <label class="form-label small mb-0" for="tmap">Move to map</label>
-          <select id="tmap" class="form-select form-select-sm" value="" onchange={(e) => moveToMap(e.currentTarget.value)}>
-            <option value="" disabled>Choose…</option>
-            {#each game.maps.filter((m) => m.id !== selected.map) as m (m.id)}
-              <option value={m.id}>{m.name}</option>
-            {/each}
-          </select>
-        </div>
-        {@render imageField()}
-        <div class="d-flex flex-wrap gap-1">
-          <button class="btn btn-sm btn-outline-secondary" onclick={clone} disabled={cloning}>Clone token</button>
-          <button class="btn btn-sm btn-outline-danger" onclick={remove}>Delete token</button>
-          <button class="btn btn-sm btn-outline-primary" onclick={toggleInitiative}>{inInitiative ? 'Remove from initiative' : 'Add to initiative'}</button>
-        </div>
-      {:else if canRestyleToken(selected)}
-        <!-- an assigned player: their own character, so they can rename it and change its picture -->
-        {@render nameField()}
-        {@render imageField()}
-        <div class="small text-muted">{selected.deceased ? '💀 Fallen. ' : ''}Drag to move.</div>
-      {:else}
-        <strong>{selected.deceased ? '💀 ' : ''}{selected.name}</strong>
-        <div class="small text-muted">{canMoveToken(selected) ? 'Drag to move.' : ownerNames ? `Only ${ownerNames} (& the DM) can move this token.` : 'Only the DM can move this token.'}</div>
-      {/if}
-    </div>
-  {:else if several}
-    <div class="card card-body p-2 mb-2">
-      <div class="small fw-bold mb-1">{chosen.length} tokens selected</div>
-      {#if dm}
-        <!-- plain checkboxes, not switches: Bootstrap's switch has no look for "mixed" -->
-        {#each FLAGS as f (f.key)}
-          {@const n = countOn((t) => !!t[f.key])}
-          <div class="form-check">
-            <input class="form-check-input" type="checkbox" id="tm-{f.key}" checked={n === chosen.length} use:mixed={n > 0 && n < chosen.length}
-              onchange={(e) => setFlagAll(f.key, e.currentTarget.checked)} />
-            <label class="form-check-label" for="tm-{f.key}">{f.label}{#if n > 0 && n < chosen.length}<span class="text-muted small ms-1">({n} of {chosen.length})</span>{/if}</label>
+<section class="card mb-2">
+  <h2 class="card-header h6 mb-0 px-2">Tokens</h2>
+  <div class="card-body p-2">
+    {#if selected}
+      <div class="card card-body p-2 mb-2">
+        {#if dm}
+          {@render nameField()}
+          <div class="mb-1">
+            <label class="form-label small mb-0" for="tsize">Size (cells)</label>
+            <input id="tsize" type="number" min="0.25" step="0.25" class="form-control form-control-sm" value={selected.size}
+              onchange={(e) => patch({ size: Number(e.currentTarget.value) || 1 })} />
           </div>
-        {/each}
-        {#if game.players.length}
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="thid" checked={selected.hidden} onchange={(e) => patch({ hidden: e.currentTarget.checked })} />
+            <label class="form-check-label" for="thid">👻 Hidden from players</label>
+          </div>
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="tanyone" checked={!!selected.anyone_can_move} onchange={(e) => patch({ anyone_can_move: e.currentTarget.checked })} />
+            <label class="form-check-label" for="tanyone">🔓 Anyone can move</label>
+          </div>
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="tdead" checked={selected.deceased} onchange={(e) => patch({ deceased: e.currentTarget.checked })} />
+            <label class="form-check-label" for="tdead">💀 Fallen</label>
+          </div>
           <div class="mb-1">
             <div class="form-label small mb-0">👤 Assigned players</div>
-            <div class="border rounded px-2 py-1" style="max-height: 9rem; overflow-y: auto">
-              {#each game.players as p (p.id)}
-                {@const n = countOn((t) => (t.owners || []).includes(p.id))}
-                <div class="form-check mb-0">
-                  <input class="form-check-input" type="checkbox" id="tmowner-{p.id}" checked={n === chosen.length} use:mixed={n > 0 && n < chosen.length}
-                    onchange={(e) => setOwnerAll(p.id, e.currentTarget.checked)} />
-                  <label class="form-check-label small" for="tmowner-{p.id}">{p.name || '(unnamed)'}{#if n > 0 && n < chosen.length}<span class="text-muted ms-1">({n} of {chosen.length})</span>{/if}</label>
-                </div>
-              {/each}
-            </div>
+            {#if game.players.length}
+              <div class="border rounded px-2 py-1" style="max-height: 9rem; overflow-y: auto">
+                {#each game.players as p (p.id)}
+                  <div class="form-check mb-0">
+                    <input class="form-check-input" type="checkbox" id="towner-{p.id}" checked={owners.includes(p.id)}
+                      onchange={(e) => setOwner(p.id, e.currentTarget.checked)} />
+                    <label class="form-check-label small" for="towner-{p.id}">{p.name || '(unnamed)'}</label>
+                  </div>
+                {/each}
+              </div>
+              <div class="form-text mt-0">
+                {#if selected.anyone_can_move && ownerNames}🔓 Any player can move it. Only {ownerNames} can rename it and change its image.
+                {:else if selected.anyone_can_move}🔓 Any player can move it.
+                {:else if ownerNames}Only {ownerNames} (and you) can move it, rename it or change its image.
+                {:else}Nobody assigned: only you can move it.{/if}
+              </div>
+            {:else}
+              <div class="small text-muted">No player accounts yet.</div>
+            {/if}
           </div>
+          <div class="mb-1">
+            <label class="form-label small mb-0" for="tmap">Move to map</label>
+            <select id="tmap" class="form-select form-select-sm" value="" onchange={(e) => moveToMap(e.currentTarget.value)}>
+              <option value="" disabled>Choose…</option>
+              {#each game.maps.filter((m) => m.id !== selected.map) as m (m.id)}
+                <option value={m.id}>{m.name}</option>
+              {/each}
+            </select>
+          </div>
+          {@render imageField()}
+          <div class="d-flex flex-wrap gap-1">
+            <button class="btn btn-sm btn-outline-secondary" onclick={clone} disabled={cloning}>Clone token</button>
+            <button class="btn btn-sm btn-outline-danger" onclick={remove}>Delete token</button>
+            <button class="btn btn-sm btn-outline-primary" onclick={toggleInitiative}>{inInitiative ? 'Remove from initiative' : 'Add to initiative'}</button>
+          </div>
+        {:else if canRestyleToken(selected)}
+          <!-- an assigned player: their own character, so they can rename it and change its picture -->
+          {@render nameField()}
+          {@render imageField()}
+          <div class="small text-muted">{selected.deceased ? '💀 Fallen. ' : ''}Drag to move.</div>
+        {:else}
+          <strong>{selected.deceased ? '💀 ' : ''}{selected.name}</strong>
+          <div class="small text-muted">{canMoveToken(selected) ? 'Drag to move.' : ownerNames ? `Only ${ownerNames} (& the DM) can move this token.` : 'Only the DM can move this token.'}</div>
         {/if}
-        <div class="form-text mt-0 mb-1">A dash means only some of them have it. Clicking it ticks it for all.</div>
-        <div class="mb-1">
-          <label class="form-label small mb-0" for="tmmap">Move all to map</label>
-          <select id="tmmap" class="form-select form-select-sm" value="" onchange={(e) => moveAllToMap(e.currentTarget.value)}>
-            <option value="" disabled>Choose…</option>
-            {#each game.maps.filter((m) => m.id !== map?.id) as m (m.id)}
-              <option value={m.id}>{m.name}</option>
-            {/each}
-          </select>
-        </div>
-        <div class="d-flex flex-wrap gap-1">
-          <button class="btn btn-sm btn-outline-danger" onclick={removeAll}>Delete {chosen.length} tokens</button>
-          <button class="btn btn-sm btn-outline-primary" onclick={addAllToInitiative}>Add to initiative</button>
-        </div>
+      </div>
+    {:else if several}
+      <div class="card card-body p-2 mb-2">
+        <div class="small fw-bold mb-1">{chosen.length} tokens selected</div>
+        {#if dm}
+          <!-- plain checkboxes, not switches: Bootstrap's switch has no look for "mixed" -->
+          {#each FLAGS as f (f.key)}
+            {@const n = countOn((t) => !!t[f.key])}
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="tm-{f.key}" checked={n === chosen.length} use:mixed={n > 0 && n < chosen.length}
+                onchange={(e) => setFlagAll(f.key, e.currentTarget.checked)} />
+              <label class="form-check-label" for="tm-{f.key}">{f.label}{#if n > 0 && n < chosen.length}<span class="text-muted small ms-1">({n} of {chosen.length})</span>{/if}</label>
+            </div>
+          {/each}
+          {#if game.players.length}
+            <div class="mb-1">
+              <div class="form-label small mb-0">👤 Assigned players</div>
+              <div class="border rounded px-2 py-1" style="max-height: 9rem; overflow-y: auto">
+                {#each game.players as p (p.id)}
+                  {@const n = countOn((t) => (t.owners || []).includes(p.id))}
+                  <div class="form-check mb-0">
+                    <input class="form-check-input" type="checkbox" id="tmowner-{p.id}" checked={n === chosen.length} use:mixed={n > 0 && n < chosen.length}
+                      onchange={(e) => setOwnerAll(p.id, e.currentTarget.checked)} />
+                    <label class="form-check-label small" for="tmowner-{p.id}">{p.name || '(unnamed)'}{#if n > 0 && n < chosen.length}<span class="text-muted ms-1">({n} of {chosen.length})</span>{/if}</label>
+                  </div>
+                {/each}
+              </div>
+            </div>
+          {/if}
+          <div class="form-text mt-0 mb-1">A dash means only some of them have it. Clicking it ticks it for all.</div>
+          <div class="mb-1">
+            <label class="form-label small mb-0" for="tmmap">Move all to map</label>
+            <select id="tmmap" class="form-select form-select-sm" value="" onchange={(e) => moveAllToMap(e.currentTarget.value)}>
+              <option value="" disabled>Choose…</option>
+              {#each game.maps.filter((m) => m.id !== map?.id) as m (m.id)}
+                <option value={m.id}>{m.name}</option>
+              {/each}
+            </select>
+          </div>
+          <div class="d-flex flex-wrap gap-1">
+            <button class="btn btn-sm btn-outline-danger" onclick={removeAll}>Delete {chosen.length} tokens</button>
+            <button class="btn btn-sm btn-outline-primary" onclick={addAllToInitiative}>Add to initiative</button>
+          </div>
+        {:else}
+          <div class="small text-muted">Drag one to move them together (the ones you can move).</div>
+        {/if}
+      </div>
+    {/if}
+
+    <ul class="list-group list-group-flush mb-2">
+      {#each list as t (t.id)}
+        <li class="list-group-item list-group-item-action px-1 py-1 small" class:active={isSelected('tokens', t.id)}>
+          <button class="btn btn-link btn-sm p-0 text-reset text-decoration-none" title="Shift+click to select several" onclick={(e) => pick('tokens', t.id, e)}>
+            {t.hidden ? '👻 ' : ''}{t.anyone_can_move ? '🔓 ' : ''}{dm && t.owners?.length ? '👤 ' : ''}{t.deceased ? '💀 ' : ''}{t.name || '(unnamed)'}
+          </button>
+        </li>
       {:else}
-        <div class="small text-muted">Drag one to move them together (the ones you can move).</div>
-      {/if}
-    </div>
-  {/if}
+        <li class="list-group-item small text-muted px-1">No tokens on this map.</li>
+      {/each}
+    </ul>
 
-  <ul class="list-group list-group-flush mb-2">
-    {#each list as t (t.id)}
-      <li class="list-group-item list-group-item-action px-1 py-1 small" class:active={isSelected('tokens', t.id)}>
-        <button class="btn btn-link btn-sm p-0 text-reset text-decoration-none" title="Shift+click to select several" onclick={(e) => pick('tokens', t.id, e)}>
-          {t.hidden ? '👻 ' : ''}{t.anyone_can_move ? '🔓 ' : ''}{dm && t.owners?.length ? '👤 ' : ''}{t.deceased ? '💀 ' : ''}{t.name || '(unnamed)'}
-        </button>
-      </li>
-    {:else}
-      <li class="list-group-item small text-muted px-1">No tokens on this map.</li>
-    {/each}
-  </ul>
-
-  {#if dm && map}
-    <form class="card card-body p-2" onsubmit={add}>
-      <div class="small fw-bold mb-1">Add token <span class="fw-normal text-muted">(or drop images onto the map)</span></div>
-      <input class="form-control form-control-sm mb-1" placeholder="Name" bind:value={nt.name} required />
-      <input class="form-control form-control-sm mb-1" type="file" accept="image/*" bind:this={fileInput} />
-      <div class="input-group input-group-sm mb-1">
-        <span class="input-group-text">Size</span>
-        <input type="number" min="0.25" step="0.25" class="form-control" bind:value={nt.size} />
-        <span class="input-group-text">cells</span>
-      </div>
-      <div class="form-check">
-        <input class="form-check-input" type="checkbox" id="nthid" bind:checked={nt.hidden} />
-        <label class="form-check-label small" for="nthid">Hidden</label>
-      </div>
-      <div class="form-check mb-1">
-        <input class="form-check-input" type="checkbox" id="ntanyone" bind:checked={nt.anyone_can_move} />
-        <label class="form-check-label small" for="ntanyone">Anyone can move</label>
-      </div>
-      <button class="btn btn-sm btn-primary" disabled={busy}>Add to map</button>
-    </form>
-  {/if}
+    {#if dm && map}
+      <form class="card card-body p-2" onsubmit={add}>
+        <div class="small fw-bold mb-1">Add token <span class="fw-normal text-muted">(or drop images onto the map)</span></div>
+        <input class="form-control form-control-sm mb-1" placeholder="Name" bind:value={nt.name} required />
+        <input class="form-control form-control-sm mb-1" type="file" accept="image/*" bind:this={fileInput} />
+        <div class="input-group input-group-sm mb-1">
+          <span class="input-group-text">Size</span>
+          <input type="number" min="0.25" step="0.25" class="form-control" bind:value={nt.size} />
+          <span class="input-group-text">cells</span>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="nthid" bind:checked={nt.hidden} />
+          <label class="form-check-label small" for="nthid">Hidden</label>
+        </div>
+        <div class="form-check mb-1">
+          <input class="form-check-input" type="checkbox" id="ntanyone" bind:checked={nt.anyone_can_move} />
+          <label class="form-check-label small" for="ntanyone">Anyone can move</label>
+        </div>
+        <button class="btn btn-sm btn-primary" disabled={busy}>Add to map</button>
+      </form>
+    {/if}
+  </div>
 </section>

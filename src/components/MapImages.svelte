@@ -91,8 +91,8 @@
 </script>
 
 {#if map}
-  <section class="mb-3">
-    <h2 class="h6">Map images</h2>
+  <section>
+    <h3 class="h6">Map images</h3>
     <div
       class="drop-zone mb-2"
       class:over

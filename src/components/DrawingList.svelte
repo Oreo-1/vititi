@@ -55,35 +55,37 @@
 </script>
 
 {#if map}
-  <section class="mb-3">
-    <h2 class="h6">Areas of effect</h2>
-    <ul class="list-group list-group-flush mb-2">
-      {#each game.drawings as d (d.id)}
-        <li class="list-group-item px-1 py-1 small d-flex align-items-center gap-1" class:active={isSelected('drawings', d.id)}>
-          <span class="flex-shrink-0" style="display:inline-block;width:12px;height:12px;background:{d.color}"></span>
-          {#if renamingId === d.id}
-            <input class="form-control form-control-sm w-auto flex-grow-1" style="min-width:0" aria-label="Area name" maxlength="50" placeholder={describe(d)}
-              bind:value={newName} use:focusAndSelect onkeydown={onRenameKey} onblur={commitRename} />
-          {:else}
-            <button class="btn btn-link btn-sm p-0 text-reset text-decoration-none flex-grow-1 text-start text-truncate" style="min-width:0" title={label(d)}
-              onclick={(e) => { ui.tool = 'select'; pick('drawings', d.id, e); }}>{label(d)}</button>
-            {#if canEditDrawing(d)}
-              <button class="btn btn-sm p-0 border-0" title="Rename" aria-label="Rename {label(d)}" onclick={() => startRename(d)}>✏️</button>
+  <section class="card mb-2">
+    <h2 class="card-header h6 mb-0 px-2">Areas of effect</h2>
+    <div class="card-body p-2">
+      <ul class="list-group list-group-flush mb-2">
+        {#each game.drawings as d (d.id)}
+          <li class="list-group-item px-1 py-1 small d-flex align-items-center gap-1" class:active={isSelected('drawings', d.id)}>
+            <span class="flex-shrink-0" style="display:inline-block;width:12px;height:12px;background:{d.color}"></span>
+            {#if renamingId === d.id}
+              <input class="form-control form-control-sm w-auto flex-grow-1" style="min-width:0" aria-label="Area name" maxlength="50" placeholder={describe(d)}
+                bind:value={newName} use:focusAndSelect onkeydown={onRenameKey} onblur={commitRename} />
+            {:else}
+              <button class="btn btn-link btn-sm p-0 text-reset text-decoration-none flex-grow-1 text-start text-truncate" style="min-width:0" title={label(d)}
+                onclick={(e) => { ui.tool = 'select'; pick('drawings', d.id, e); }}>{label(d)}</button>
+              {#if canEditDrawing(d)}
+                <button class="btn btn-sm p-0 border-0" title="Rename" aria-label="Rename {label(d)}" onclick={() => startRename(d)}>✏️</button>
+              {/if}
             {/if}
-          {/if}
-          {#if canDeleteDrawing(d)}
-            <button class="btn btn-sm btn-outline-danger py-0" onclick={() => deleteDrawing(d.id)}>×</button>
-          {/if}
-        </li>
-      {:else}
-        <li class="list-group-item small text-muted px-1">None. Use the Area of Effect tool.</li>
-      {/each}
-    </ul>
-    <div class="btn-group btn-group-sm">
-      <button class="btn btn-outline-secondary" onclick={() => clearDrawings({ onlyMine: true })}>Clear mine</button>
-      {#if isDM()}
-        <button class="btn btn-outline-danger" onclick={() => confirm('Remove all areas on this map?') && clearDrawings({ onlyMine: false })}>Clear all</button>
-      {/if}
+            {#if canDeleteDrawing(d)}
+              <button class="btn btn-sm btn-outline-danger py-0" onclick={() => deleteDrawing(d.id)}>×</button>
+            {/if}
+          </li>
+        {:else}
+          <li class="list-group-item small text-muted px-1">None. Use the Area of Effect tool.</li>
+        {/each}
+      </ul>
+      <div class="btn-group btn-group-sm">
+        <button class="btn btn-outline-secondary" onclick={() => clearDrawings({ onlyMine: true })}>Clear mine</button>
+        {#if isDM()}
+          <button class="btn btn-outline-danger" onclick={() => confirm('Remove all areas on this map?') && clearDrawings({ onlyMine: false })}>Clear all</button>
+        {/if}
+      </div>
     </div>
   </section>
 {/if}
