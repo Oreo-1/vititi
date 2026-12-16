@@ -109,13 +109,24 @@ src/
   lib/game.svelte.js   shared state + realtime subscriptions + CRUD
   lib/ui.svelte.js     local UI state (current tool, snap, colour…)
   lib/geometry.js      grid snapping (square/hex), distances, AoE shapes
+  lib/glide.svelte.js  smooth movement of others' edits
+  lib/tools/           the pointer tools, one module each
+    index.js           tool id → module, and what Table.svelte calls
+    shared.js          what tools get from the table (ctx), the drag shape, snapping helpers
+    select.js          Select / Move: selection box, picking, moving the selection, Delete
+    select-handles.js  Select / Move: an area's resize / rotate handles
+    select-images.js   Select / Move: map images (DM): move, resize, rotate, lock, delete
+    measure.js         Measure: the ruler
+    aoe.js             Area of Effect: draw a shape, then hand over to Select / Move
+    fog.js             Reveal Fog / Hide Fog (DM)
   components/
-    Table.svelte       viewport: camera, layers, all pointer tools
+    Table.svelte       viewport: camera, layers, keyboard; hands presses to the tools
+    ToolPreview.svelte what a tool shows while dragging (ruler, shape, fog box, selection box)
     Grid/Fog/Token/Drawing/DrawingHandles/MapImage/ImageHandles/Ruler.svelte   SVG layers
     Toolbar, ColorPicker, Sidebar, MapManager, MapSettings, MapImages, TokenPanel, DrawingList, Login
 ```
 
-Rendering is one SVG: map images (bottom to top) → grid → drawings → tokens → fog → live previews. World coordinates are map pixels, with (0, 0) at the map's top-left corner. Useful CSS hooks for styling: `.vtt-map-image`, `.vtt-token`, `.token-hidden`, `.token-deceased`, `.vtt-token-body`, `.vtt-token-skull`, `.vtt-grid-line`, `.vtt-fog`, `.vtt-drawing`, `.vtt-drawing-handle`, `.vtt-ruler`, `.vtt-marquee`. CSS beats SVG presentation attributes, so for example `.vtt-grid-line { stroke: red }` works.
+Rendering is one SVG: map images (bottom to top) → grid → drawings → tokens → fog → handles → live previews. Each tool exports `down(ctx, e)`, called when you press on empty map with that tool; to start a drag it returns `{ move(e), end(), cancel() }` (any can be left out), and Table.svelte calls those on pointer move, release and Esc. To add a tool, write a module like `measure.js`, list it in `pointerTools` in `lib/tools/index.js`, and add it to `TOOLS` in `lib/ui.svelte.js` so the toolbar shows it. World coordinates are map pixels, with (0, 0) at the map's top-left corner. Useful CSS hooks for styling: `.vtt-map-image`, `.vtt-token`, `.token-hidden`, `.token-deceased`, `.vtt-token-body`, `.vtt-token-skull`, `.vtt-grid-line`, `.vtt-fog`, `.vtt-drawing`, `.vtt-drawing-handle`, `.vtt-ruler`, `.vtt-marquee`. CSS beats SVG presentation attributes, so for example `.vtt-grid-line { stroke: red }` works.
 
 ## Known limitations (by design, to keep it simple)
 - Hidden tokens and fog are hidden **on the client** (the token isn't rendered for players). A player who inspects network traffic could still see hidden token data. Making this secure requires server-side filtering plus extra handling of realtime events.

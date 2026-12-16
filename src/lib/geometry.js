@@ -206,18 +206,22 @@ const FOG_SOFTNESS = 0.2; // blur strength in grid cells, so edges look the same
 /**
  * How to draw the smoothed fog mask: blur strength, the margin the blur needs around
  * the map, and the fog rects. Rects touching a map edge are stretched past it, otherwise
- * the blur would fade them against the empty space outside the map.
+ * the blur would fade them against the empty space outside the map. Everything is clipped to
+ * the map plus that margin, and rects left with no area are dropped: a map can shrink (when its
+ * images do) and leave old fog rects wholly outside it, which would otherwise get a negative size.
  */
 export function fogSmoothing(map, fog) {
   const W = map.width || 1000, H = map.height || 1000;
   const blur = grid(map).size * FOG_SOFTNESS;
   const pad = Math.ceil(blur * 3); // a Gaussian blur is negligible past 3 standard deviations
-  const rects = fog.ops.map((op) => {
-    const x1 = op.x <= 0 ? -pad : op.x, y1 = op.y <= 0 ? -pad : op.y;
-    const x2 = op.x + op.w >= W ? W + pad : op.x + op.w;
-    const y2 = op.y + op.h >= H ? H + pad : op.y + op.h;
-    return { type: op.type, x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
-  });
+  const clip = (v, max) => Math.min(Math.max(v, -pad), max + pad);
+  const rects = [];
+  for (const op of fog.ops) {
+    const x1 = op.x <= 0 ? -pad : clip(op.x, W), y1 = op.y <= 0 ? -pad : clip(op.y, H);
+    const x2 = op.x + op.w >= W ? W + pad : clip(op.x + op.w, W);
+    const y2 = op.y + op.h >= H ? H + pad : clip(op.y + op.h, H);
+    if (x2 > x1 && y2 > y1) rects.push({ type: op.type, x: x1, y: y1, w: x2 - x1, h: y2 - y1 });
+  }
   return { blur, pad, rects };
 }
 
