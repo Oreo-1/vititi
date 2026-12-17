@@ -4,7 +4,7 @@
   import { untrack, tick } from 'svelte';
   import { game, currentMap, fogOf, canMoveToken, canEditDrawing, deleteDrawing, createToken, mapImagesOf, canEditMapImages } from '../lib/game.svelte.js';
   import { isDM } from '../lib/auth.svelte.js';
-  import { ui, clearSelection, isSelected } from '../lib/ui.svelte.js';
+  import { ui, clearSelection, isSelected, TOUCH_SLOP } from '../lib/ui.svelte.js';
   import * as G from '../lib/geometry.js';
   import * as tools from '../lib/tools/index.js';
   import Grid from './Grid.svelte';
@@ -68,6 +68,7 @@
   );
 
   let action = null; // the drag in progress: { move, end, cancel } from a tool, or a pan (non-reactive)
+  let actionId = null; // the pointer driving it; other fingers don't move or end it
   let preview = $state(null); // what the tool shows while dragging (ToolPreview)
   let spaceDown = $state(false);
   let panning = $state(false);
@@ -118,11 +119,13 @@
     return { x: (e.clientX - r.left - cam.x) / cam.zoom, y: (e.clientY - r.top - cam.y) / cam.zoom };
   }
 
+  const clampZoom = (z) => Math.min(10, Math.max(0.05, z));
+
   function onWheel(e) {
     e.preventDefault();
     const r = el.getBoundingClientRect();
     const sx = e.clientX - r.left, sy = e.clientY - r.top;
-    const z = Math.min(10, Math.max(0.05, cam.zoom * Math.exp(-e.deltaY * 0.0015)));
+    const z = clampZoom(cam.zoom * Math.exp(-e.deltaY * 0.0015));
     const k = z / cam.zoom;
     cam = { zoom: z, x: sx - (sx - cam.x) * k, y: sy - (sy - cam.y) * k };
   }
@@ -144,6 +147,63 @@
     };
   }
 
+  // Touch, Select tool: one finger on empty map pans; a tap (no real move) deselects, like a click.
+  function touchPan(e) {
+    const p = pan(e);
+    let moved = false;
+    return {
+      move(ev) {
+        if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < TOUCH_SLOP) return;
+        moved = true;
+        p.move(ev);
+      },
+      end() {
+        if (!moved) clearSelection();
+      },
+    };
+  }
+
+  // ---------- touch: two fingers pinch-zoom and pan ----------
+  // Every finger on the table is tracked here, in the capture phase, before a token or handle
+  // under it sees the press. A second finger puts back whatever the first was dragging (like
+  // Esc) and starts a pinch; when a finger lifts, the one left does nothing until it lifts too.
+  const touches = new Map(); // pointerId -> { x, y } (client px)
+  let pinch = null; // { ids, m0, d0, cam0 } while two fingers are down
+
+  function twoFingers(ids) {
+    const [a, b] = ids.map((id) => touches.get(id));
+    return { m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+  }
+
+  function onTouchDown(e) {
+    if (e.pointerType !== 'touch' || !map) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size < 2) return;
+    e.stopPropagation(); // the token / handle under the second finger gets nothing
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    if (touches.size > 2 || pinch) return;
+    cancelAction();
+    const ids = [...touches.keys()];
+    const { m, d } = twoFingers(ids);
+    pinch = { ids, m0: m, d0: d, cam0: { ...cam } };
+  }
+
+  function pinchMove() {
+    const { m, d } = twoFingers(pinch.ids);
+    const { m0, d0, cam0 } = pinch;
+    const r = el.getBoundingClientRect();
+    const z = clampZoom(cam0.zoom * (d / d0));
+    // the map point that was under the fingers' midpoint stays under it
+    const wx = (m0.x - r.left - cam0.x) / cam0.zoom, wy = (m0.y - r.top - cam0.y) / cam0.zoom;
+    cam = { zoom: z, x: m.x - r.left - wx * z, y: m.y - r.top - wy * z };
+  }
+
+  $effect(() => {
+    el.addEventListener('pointerdown', onTouchDown, { capture: true });
+    return () => el.removeEventListener('pointerdown', onTouchDown, { capture: true });
+  });
+
   // ---------- pointer: hand presses to the tools ----------
 
   // Start the drag a tool returned (if any), keeping the pointer until it's released.
@@ -151,6 +211,7 @@
     if (!act) return;
     el.setPointerCapture(e.pointerId);
     action = act;
+    actionId = e.pointerId;
   }
 
   function onPointerDown(e) {
@@ -158,19 +219,38 @@
     el.setPointerCapture(e.pointerId);
     if (e.button === 1 || e.button === 2 || spaceDown) return begin(e, pan(e));
     if (e.button !== 0) return;
+    if (e.pointerType === 'touch' && ui.tool === 'select') return begin(e, touchPan(e));
     begin(e, tools.pointerTools[ui.tool]?.down(ctx, e));
   }
 
   function onPointerMove(e) {
-    action?.move?.(e);
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) {
+      if (pinch.ids.includes(e.pointerId)) pinchMove();
+      return;
+    }
+    if (e.pointerId === actionId) action?.move?.(e);
   }
 
-  function onPointerUp() {
+  function onPointerUp(e) {
+    touches.delete(e.pointerId);
+    if (pinch?.ids.includes(e.pointerId)) pinch = null; // the other finger stays idle
+    if (e.pointerId !== actionId) return;
     const a = action;
     action = null;
+    actionId = null;
     panning = false;
     a?.end?.(); // reads the preview first (anything async happens after)
     preview = null;
+  }
+
+  // Put back whatever is being dragged (Esc, or a second finger landing).
+  function cancelAction() {
+    preview = null;
+    action?.cancel?.();
+    action = null;
+    actionId = null;
+    panning = false;
   }
 
   // ---------- keyboard ----------
@@ -185,10 +265,7 @@
       e.preventDefault();
     } else if (e.key === 'Escape') {
       // Esc puts back whatever was being dragged, and deselects
-      preview = null;
-      action?.cancel?.();
-      action = null;
-      panning = false;
+      cancelAction();
       clearSelection();
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       if (!action) tools.deleteSelected(ctx); // not in the middle of a drag
@@ -321,7 +398,12 @@
     </svg>
     {#if !ui.fullscreen}
       <div class="position-absolute bottom-0 end-0 p-1 small text-white-50 text-end" style="pointer-events:none">
-        Zoom {Math.round(cam.zoom * 100)}% · wheel = zoom · right/middle drag or Space+drag = pan · Shift+click/drag = add to selection
+        Zoom {Math.round(cam.zoom * 100)}% ·
+        {#if ui.coarse}
+          pinch = zoom · drag empty map = pan · hold a token or area = add to selection
+        {:else}
+          wheel = zoom · right/middle drag or Space+drag = pan · Shift+click/drag = add to selection
+        {/if}
       </div>
       <InitiativeTracker />
     {/if}

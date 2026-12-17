@@ -13,7 +13,20 @@ export const ui = $state({
   sidebarOpen: true,
   fullscreen: false, // hide every UI element, leaving only the map and the button to come back
   initiativeOpen: true,
+  // touch screen present (phones, tablets): bigger handles, touch hints
+  coarse: false,
 });
+
+// Touch tuning: how long to hold a token or area to add it to (or take it out of) the
+// selection, and how far (px) a finger may wander before a press counts as a drag.
+export const LONG_PRESS_MS = 500;
+export const TOUCH_SLOP = 8;
+
+if (typeof window !== 'undefined' && window.matchMedia) {
+  const mq = window.matchMedia('(any-pointer: coarse)');
+  ui.coarse = mq.matches;
+  mq.addEventListener?.('change', (e) => (ui.coarse = e.matches));
+}
 
 export const TOOLS = [
   { id: 'select', label: 'Select / Move', dmOnly: false },

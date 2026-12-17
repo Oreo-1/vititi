@@ -4,8 +4,11 @@
   import { rectFromPoints, isRect, rectCorners, rotationOf, rotatePoint } from '../lib/geometry.js';
   import { isDraggingDrawing } from '../lib/game.svelte.js';
   import { glideDrawing } from '../lib/glide.svelte.js';
+  import { ui } from '../lib/ui.svelte.js';
 
   let { d: rec, zoom, onhandledown, ondelete } = $props();
+  // screen px → map units for handle sizes; bigger on touch screens so a finger can hit them
+  let px = $derived((ui.coarse ? 1.6 : 1) / zoom);
 
   // follow the drawing as it glides (someone else editing it)
   const shown = glideDrawing(() => rec, isDraggingDrawing);
@@ -35,7 +38,7 @@
     const cx = rect.x + rect.w / 2, cy = rect.y + rect.h / 2;
     return {
       base: rotatePoint(cx, rect.y, cx, cy, rot),
-      knob: rotatePoint(cx, rect.y - 28 / zoom, cx, cy, rot),
+      knob: rotatePoint(cx, rect.y - 28 * px, cx, cy, rot),
     };
   });
 
@@ -43,7 +46,7 @@
   let del = $derived.by(() => {
     if (!isRect(d)) return { x: d.x1 + radius, y: d.y1 - radius };
     const xs = corners.map((c) => c.x), ys = corners.map((c) => c.y);
-    return { x: Math.max(...xs) + 14 / zoom, y: Math.min(...ys) - 14 / zoom };
+    return { x: Math.max(...xs) + 14 * px, y: Math.min(...ys) - 14 * px };
   });
 
   function onDelete(e) {
@@ -60,7 +63,7 @@
       class="vtt-drawing-handle vtt-drawing-rotate"
       cx={spin.knob.x}
       cy={spin.knob.y}
-      r={7 / zoom}
+      r={7 * px}
       fill="#0d6efd"
       stroke="white"
       stroke-width={1.5 / zoom}
@@ -75,7 +78,7 @@
       class="vtt-drawing-handle"
       cx={h.x}
       cy={h.y}
-      r={7 / zoom}
+      r={7 * px}
       fill="white"
       stroke="black"
       stroke-width={1.5 / zoom}
@@ -84,7 +87,7 @@
     />
   {/each}
   <g transform="translate({del.x} {del.y})" onpointerdown={onDelete} style="cursor:pointer">
-    <circle r={10 / zoom} fill="#dc3545" />
-    <text text-anchor="middle" dominant-baseline="central" font-size={14 / zoom} fill="white">×</text>
+    <circle r={10 * px} fill="#dc3545" />
+    <text text-anchor="middle" dominant-baseline="central" font-size={14 * px} fill="white">×</text>
   </g>
 </g>

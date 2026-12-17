@@ -1,5 +1,5 @@
 // Helpers shared by the pointer tools (see index.js for how the tools fit together).
-import { ui } from '../ui.svelte.js';
+import { ui, TOUCH_SLOP } from '../ui.svelte.js';
 import * as G from '../geometry.js';
 
 /**
@@ -32,7 +32,8 @@ export const ROTATE_SNAP = 15; // degrees per step when Snap to grid is on
  * tiny jitter of a plain click, so selecting never nudges or re-snaps anything. Sets a.moved.
  */
 export function dragging(a, e) {
-  if (!a.moved && Math.hypot(e.clientX - a.sx, e.clientY - a.sy) < 3) return false;
+  const slop = e.pointerType === 'touch' ? TOUCH_SLOP : 3; // a fingertip wobbles more
+  if (!a.moved && Math.hypot(e.clientX - a.sx, e.clientY - a.sy) < slop) return false;
   a.moved = true;
   return true;
 }

@@ -6,7 +6,7 @@ import {
   beginDrawingDrag, endDrawingDrag, moveDrawingLocal, queueDrawingUpdate,
   deleteDrawing, deleteToken,
 } from '../game.svelte.js';
-import { ui, selectOnly, clearSelection, toggleSelected, isSelected, isAdditive } from '../ui.svelte.js';
+import { ui, selectOnly, clearSelection, toggleSelected, isSelected, isAdditive, LONG_PRESS_MS } from '../ui.svelte.js';
 import * as G from '../geometry.js';
 import { dragging, snapFor } from './shared.js';
 import { removeImage } from './select-images.js';
@@ -54,24 +54,62 @@ function boxHits(ctx, pv) {
 // ---------- pressing a token or area ----------
 // With Shift/Ctrl/Cmd it toggles the item in the selection. Otherwise it selects just that item,
 // unless it's already selected: then the whole selection is dragged together.
+// A finger works the same, but holding it still (long-press) stands in for Shift.
 
-function press(ctx, e, kind, item, canMove) {
-  if (e.button !== 0 || ui.tool !== 'select' || ctx.spaceDown) return false; // let it bubble (pan / tools)
+function press(ctx, e, kind, item, canMove, grab) {
+  if (e.button !== 0 || ui.tool !== 'select' || ctx.spaceDown) return null; // let it bubble (pan / tools)
   e.stopPropagation();
+  if (e.pointerType === 'touch') return touchPress(ctx, e, kind, item, canMove, grab);
   if (isAdditive(e)) {
     toggleSelected(kind, item.id);
-    return false;
+    return null;
   }
   if (!isSelected(kind, item.id)) selectOnly({ [kind]: [item.id] });
-  return canMove;
+  return canMove ? moveSelection(ctx, e, grab) : null;
+}
+
+// Touch: wait to see what the finger does. Moving drags (selecting the item first, like a click
+// would); holding still for LONG_PRESS_MS adds it to or takes it out of the selection; lifting
+// early is a tap, which selects it.
+function touchPress(ctx, down, kind, item, canMove, grab) {
+  const a = { sx: down.clientX, sy: down.clientY, moved: false };
+  let drag = null; // the real drag, once the finger moves
+  let held = false;
+  const timer = setTimeout(() => {
+    held = true;
+    toggleSelected(kind, item.id);
+    navigator.vibrate?.(30);
+  }, LONG_PRESS_MS);
+  return {
+    move(e) {
+      if (held) return;
+      if (!drag) {
+        if (!dragging(a, e)) return;
+        clearTimeout(timer);
+        if (!isSelected(kind, item.id)) selectOnly({ [kind]: [item.id] });
+        if (!canMove) return (held = true); // selected, but nothing to drag
+        drag = moveSelection(ctx, down, grab);
+      }
+      drag.move(e);
+    },
+    end() {
+      clearTimeout(timer);
+      if (drag) return drag.end();
+      if (!held && !isSelected(kind, item.id)) selectOnly({ [kind]: [item.id] });
+    },
+    cancel() {
+      clearTimeout(timer);
+      drag?.cancel();
+    },
+  };
 }
 
 export function tokenDown(ctx, e, t) {
-  return press(ctx, e, 'tokens', t, canMoveToken(t)) ? moveSelection(ctx, e, { type: 'token', id: t.id }) : null;
+  return press(ctx, e, 'tokens', t, canMoveToken(t), { type: 'token', id: t.id });
 }
 
 export function drawingDown(ctx, e, d) {
-  return press(ctx, e, 'drawings', d, canEditDrawing(d)) ? moveSelection(ctx, e, { type: 'drawing', id: d.id }) : null;
+  return press(ctx, e, 'drawings', d, canEditDrawing(d), { type: 'drawing', id: d.id });
 }
 
 // ---------- moving the selection ----------

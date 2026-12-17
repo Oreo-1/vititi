@@ -4,8 +4,11 @@
   import { glide, shortTurn } from '../lib/glide.svelte.js';
   import { isDraggingImage } from '../lib/game.svelte.js';
   import { boxCorners, rotatePoint } from '../lib/geometry.js';
+  import { ui } from '../lib/ui.svelte.js';
 
   let { img, zoom, onhandledown, onlock, ondelete } = $props();
+  // screen px → map units for handle sizes; bigger on touch screens so a finger can hit them
+  let px = $derived((ui.coarse ? 1.6 : 1) / zoom);
 
   // follow the image as it glides, like the image itself
   const pos = glide(
@@ -40,15 +43,15 @@
   // rotate handle: on a stalk out from the middle of the top edge, turning with the image
   let spin = $derived({
     base: rotatePoint(cx, r.y, cx, cy, r.rotation),
-    knob: rotatePoint(cx, r.y - 28 / zoom, cx, cy, r.rotation),
+    knob: rotatePoint(cx, r.y - 28 * px, cx, cy, r.rotation),
   });
 
   // outside the image's top-right (as drawn), so they can't land on a handle
   let del = $derived({
-    x: Math.max(...corners.map((c) => c.x)) + 14 / zoom,
-    y: Math.min(...corners.map((c) => c.y)) - 14 / zoom,
+    x: Math.max(...corners.map((c) => c.x)) + 14 * px,
+    y: Math.min(...corners.map((c) => c.y)) - 14 * px,
   });
-  let lock = $derived({ x: del.x, y: del.y + 24 / zoom });
+  let lock = $derived({ x: del.x, y: del.y + 24 * px });
 
   function press(e, fn) {
     e.stopPropagation();
@@ -65,7 +68,7 @@
     class="vtt-drawing-handle vtt-image-rotate"
     cx={spin.knob.x}
     cy={spin.knob.y}
-    r={7 / zoom}
+    r={7 * px}
     fill="#0d6efd"
     stroke="white"
     stroke-width={1.5 / zoom}
@@ -79,7 +82,7 @@
       class="vtt-drawing-handle"
       cx={h.x}
       cy={h.y}
-      r={7 / zoom}
+      r={7 * px}
       fill="white"
       stroke="black"
       stroke-width={1.5 / zoom}
@@ -89,12 +92,12 @@
   {/each}
   <g transform="translate({del.x} {del.y})" onpointerdown={(e) => press(e, ondelete)} style="cursor:pointer">
     <title>Delete image</title>
-    <circle r={10 / zoom} fill="#dc3545" />
-    <text text-anchor="middle" dominant-baseline="central" font-size={14 / zoom} fill="white">×</text>
+    <circle r={10 * px} fill="#dc3545" />
+    <text text-anchor="middle" dominant-baseline="central" font-size={14 * px} fill="white">×</text>
   </g>
   <g transform="translate({lock.x} {lock.y})" onpointerdown={(e) => press(e, onlock)} style="cursor:pointer">
     <title>Lock in place</title>
-    <circle r={10 / zoom} fill="white" stroke="black" stroke-width={1 / zoom} />
-    <text text-anchor="middle" dominant-baseline="central" font-size={11 / zoom}>🔒</text>
+    <circle r={10 * px} fill="white" stroke="black" stroke-width={1 / zoom} />
+    <text text-anchor="middle" dominant-baseline="central" font-size={11 * px}>🔒</text>
   </g>
 </g>
