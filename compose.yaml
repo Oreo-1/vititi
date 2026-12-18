@@ -1,7 +1,14 @@
+# One file for both setups; .env picks which (see .env.example):
+#   bundled PocketBase:  COMPOSE_PROFILES=pocketbase
+#   external PocketBase: no profile, EXTERNAL_PB_URL=https://pb.example.com
+# Then: docker compose up -d --build
+
 name: vititi
 
 services:
   pocketbase:
+    # only started with COMPOSE_PROFILES=pocketbase
+    profiles: [pocketbase]
     build:
       context: .
       dockerfile: docker/pocketbase/Dockerfile
@@ -12,24 +19,28 @@ services:
       PB_ADMIN_PASSWORD: ${PB_ADMIN_PASSWORD:-}
     volumes:
       - pb_data:/pb/pb_data
-    # Only reachable by the web container (and not published to the host).
-    expose:
-      - "8090"
+    # The web container reaches it internally either way. With PB_PORT unset, Docker picks a
+    # random port on 127.0.0.1 (nothing collides, nothing outside can reach it); set PB_PORT to
+    # use PocketBase directly on the host, e.g. for `pnpm dev`.
+    ports:
+      - "${PB_BIND:-127.0.0.1}:${PB_PORT:-}:8090"
 
   web:
     build:
       context: .
       dockerfile: docker/web/Dockerfile
       args:
-        # Hardcoded on purpose: "/" = same origin, proxied to PocketBase by nginx.
-        # Not read from .env, so a dev VITE_PB_URL there can't leak into the image.
-        VITE_PB_URL: "/"
+        # "/" = same origin, proxied to the bundled PocketBase by nginx. An external URL is baked
+        # into the build: rebuild (--build) after changing it. Read from EXTERNAL_PB_URL, never
+        # VITE_PB_URL, so a dev URL can't leak into the image.
+        VITE_PB_URL: ${EXTERNAL_PB_URL:-/}
     restart: unless-stopped
     depends_on:
       pocketbase:
         condition: service_healthy
+        required: false # external setup: no pocketbase service, start web alone
     ports:
-      - "${WEB_PORT:-8080}:80"
+      - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8080}:80"
 
 volumes:
   pb_data:

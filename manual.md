@@ -6,18 +6,21 @@ A simple virtual tabletop: Svelte 5 + Bootstrap 5 on the front end, PocketBase (
 
 ```bash
 pnpm install
-cp .env.example .env      # then set VITE_PB_URL to your PocketBase server
-pnpm dev                  # dev server
-pnpm build                # static build in dist/ (host it anywhere)
+cp .env.dev.example .env.dev   # then set VITE_PB_URL to your PocketBase server
+pnpm dev                       # dev server (http://localhost:7778), reads .env.dev
+VITE_PB_URL=https://pb.example.com pnpm build   # static build in dist/ (host it anywhere)
 ```
+
+`.env.dev` is only for `pnpm dev`; Docker uses `.env` (see [Run with Docker](#4-run-with-docker)).
 
 ## Connect your PocketBase server
 
 ### 1. Point the app at it
-In `.env`:
+For `pnpm dev`, in `.env.dev`:
 ```
 VITE_PB_URL=https://pb.example.com
 ```
+The URL is baked in at build time: for `pnpm build`, pass it as above (or put it in a `.env`, which Vite reads for builds); for Docker, use `EXTERNAL_PB_URL` (see section 4).
 
 - If the VTT is served over **https**, PocketBase must be **https** too, or the browser blocks it as mixed content.
 - CORS: PocketBase allows every origin by default. If you started it with `--origins=...`, add the VTT's URL to that list.
@@ -66,15 +69,31 @@ Register in the app with a name and password. New accounts start as `player`. Th
 ### 4. Run with Docker
 
 ```bash
-cp docker/.env.example .env     # set PB_ADMIN_EMAIL / PB_ADMIN_PASSWORD
+cp .env.example .env     # set PB_ADMIN_EMAIL / PB_ADMIN_PASSWORD
 docker compose up -d --build
 ```
 
-- App: http://localhost:7777 (change with `WEB_PORT`)
-- PocketBase dashboard: http://localhost:7777/_/
-- The collections from `pocketbase/pb_schema.json` are imported automatically on the first start.
-- Data (database + uploaded maps/tokens) lives in the `pb_data` volume.
-- Register in the app, then set your user's `role` to `dm` in the dashboard (`vititi_users`).
+`compose.yaml` covers two setups, and `.env` picks one:
+- **Bundled PocketBase (default):** `COMPOSE_PROFILES=pocketbase` runs PocketBase in a container next to the app. nginx serves the app and passes `/api` and `/_/` through to PocketBase, so everything is on one address.
+  - App: http://localhost:7777 (change with `WEB_PORT`)
+  - PocketBase dashboard: http://localhost:7777/_/
+  - The collections from `pocketbase/pb_schema.json` are imported automatically on the first start.
+  - Data (database + uploaded maps/tokens) lives in the `pb_data` volume.
+- **External PocketBase:** remove `COMPOSE_PROFILES` and set `EXTERNAL_PB_URL` to your server; only the app container runs. Set the server up as in sections 1–2 (its dashboard is on that server, not `/_/`).
+
+Either way, register in the app, then set your user's `role` to `dm` in the dashboard (`vititi_users`).
+
+| Variable | Default | What it does |
+|---|---|---|
+| `COMPOSE_PROFILES` | (none) | `pocketbase` = run the bundled PocketBase. Leave it out for an external one. |
+| `EXTERNAL_PB_URL` | `/` (same address) | External PocketBase URL. Baked into the build. |
+| `WEB_PORT` | `8080` | Host port for the app (`.env.example` uses 7777). |
+| `WEB_BIND` | `0.0.0.0` (all) | Address the app listens on. `127.0.0.1` = only this machine, e.g. behind your own reverse proxy or tunnel. |
+| `PB_ADMIN_EMAIL`, `PB_ADMIN_PASSWORD` | (none) | Bundled only: dashboard superuser, created or updated on every start. Without them, use the install link in `docker compose logs pocketbase`. |
+| `PB_PORT` | (random) | Bundled only: also publish PocketBase on this host port, e.g. `8090` so `pnpm dev` can use it (`VITE_PB_URL=http://127.0.0.1:8090`). Unset, Docker picks a random port on `PB_BIND`. |
+| `PB_BIND` | `127.0.0.1` | Bundled only: address for `PB_PORT`. |
+
+Changing `EXTERNAL_PB_URL` or switching setups needs `docker compose up -d --build` (the URL is part of the build). After switching from bundled to external, `docker compose --profile pocketbase down` stops the old PocketBase container; its data stays in the `pb_data` volume.
 
 ## Using it
 
