@@ -320,7 +320,13 @@
 >
   {#if !map}
     <div class="position-absolute top-50 start-50 translate-middle text-white text-center">
-      {dm ? 'Upload a map in the sidebar to begin.' : 'Waiting for the DM to choose a map…'}
+      {#if game.error}
+        Couldn't connect to PocketBase.
+      {:else if !game.ready}
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading the table…
+      {:else}
+        {dm ? 'Upload a map in the sidebar to begin.' : 'Waiting for the DM to choose a map…'}
+      {/if}
     </div>
   {:else}
     <svg>
