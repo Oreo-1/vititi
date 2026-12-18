@@ -27,6 +27,7 @@ const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base'
 export const sortByName = (tokens) => [...tokens].sort((a, b) => byName.compare(a.name || '', b.name || ''));
 
 let unsubs = [];
+let syncGen = 0; // bumped by stopSync, so a reload still in flight for the last user is dropped
 
 // ---------------- lifecycle ----------------
 
@@ -44,6 +45,7 @@ export async function startSync() {
     unsubs.push(await pb.collection('tokens').subscribe('*', onTokenEvent));
     unsubs.push(await pb.collection('drawings').subscribe('*', onDrawingEvent));
     await loadPlayers();
+    watchConnection();
 
     // Players only ever see the active map; the DM falls back to the first map.
     const active = game.state?.active_map || '';
@@ -56,6 +58,7 @@ export async function startSync() {
 }
 
 export async function stopSync() {
+  syncGen++;
   for (const u of unsubs) {
     try { await u(); } catch {}
   }
@@ -68,6 +71,102 @@ export async function stopSync() {
   game.players = [];
   game.viewMapId = '';
   game.ready = false;
+}
+
+// ---------------- resync after a dropped connection ----------------
+// Realtime events sent while the connection was down (a phone locked for a minute, wifi
+// dropping) are lost for good: the SDK reconnects and resubscribes, but doesn't replay them.
+
+const RESYNC_AFTER_HIDDEN_MS = 5000; // tab hidden / screen locked at least this long: reload on return
+
+function watchConnection() {
+  // every (re)connect gets a new clientId; a different one than ours means we were cut off
+  let clientId = pb.realtime.clientId;
+  pb.realtime.subscribe('PB_CONNECT', (e) => {
+    const fresh = e?.clientId && e.clientId !== clientId;
+    clientId = e?.clientId || clientId;
+    if (fresh) resync();
+  }).then((u) => unsubs.push(u), (e) => console.error('could not watch the connection', e));
+
+  // Backups for when the browser froze the page without the connection visibly dropping
+  // (a phone's lock screen), or the device went offline and back.
+  let hiddenAt = 0;
+  const onVisibility = () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt >= RESYNC_AFTER_HIDDEN_MS) resync();
+  };
+  const onOnline = () => resync();
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('online', onOnline);
+  unsubs.push(() => {
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('online', onOnline);
+  });
+}
+
+// Replace a list with the server's copy, but keep what this browser is dragging right now.
+function fresh(server, local, isBusy) {
+  return server.map((r) => (isBusy(r.id) ? local.find((l) => l.id === r.id) || r : r));
+}
+
+let resyncing = null; // the reload in progress
+let resyncAgain = false; // asked for again while it ran
+
+/** Reload maps, images, game state, players and the viewed map's tokens and areas. */
+export async function resync() {
+  if (!auth.user || !game.ready) return; // nothing loaded yet: startSync does it
+  if (resyncing) {
+    resyncAgain = true;
+    return resyncing;
+  }
+  resyncing = (async () => {
+    const gen = syncGen;
+    const stale = () => gen !== syncGen; // logged out (or in as someone else) meanwhile
+    do {
+      resyncAgain = false;
+      try {
+        const [maps, images, state] = await Promise.all([
+          pb.collection('maps').getFullList({ sort: 'created' }),
+          pb.collection('map_images').getFullList({ sort: 'order,created' }),
+          loadOrCreateGameState(),
+        ]);
+        if (stale()) break;
+        game.maps = maps;
+        game.mapImages = fresh(images, game.mapImages, imageUpdates.isBusy);
+        if (state) {
+          if (initiativePending > 0 && game.state) state.initiative = game.state.initiative;
+          game.state = state;
+        }
+        try {
+          game.players = sortByName(await pb.collection(USERS).getFullList({ filter: 'role = "player"' }));
+        } catch {}
+
+        // players follow the active map; the DM stays put unless their map is gone
+        let view = game.viewMapId;
+        if (!isDM()) view = game.state?.active_map || '';
+        else if (!maps.some((m) => m.id === view)) view = game.state?.active_map || maps[0]?.id || '';
+        game.viewMapId = view;
+        if (!view) {
+          game.tokens = [];
+          game.drawings = [];
+        } else {
+          const [tokens, drawings] = await Promise.all([
+            pb.collection('tokens').getFullList({ filter: pb.filter('map = {:m}', { m: view }), sort: 'created' }),
+            pb.collection('drawings').getFullList({ filter: pb.filter('map = {:m}', { m: view }), sort: 'created' }),
+          ]);
+          if (!stale() && game.viewMapId === view) {
+            game.tokens = fresh(tokens, game.tokens, tokenUpdates.isBusy);
+            game.drawings = fresh(drawings, game.drawings, drawingUpdates.isBusy);
+          }
+        }
+        game.error = '';
+      } catch (e) {
+        console.error('resync failed', e); // the next reconnect / return to the tab tries again
+      }
+    } while (resyncAgain);
+    resyncing = null;
+  })();
+  return resyncing;
 }
 
 async function loadOrCreateGameState() {

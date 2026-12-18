@@ -177,6 +177,11 @@
 
   function onTouchDown(e) {
     if (e.pointerType !== 'touch' || !map) return;
+
+    if (e.isPrimary) {
+      touches.clear();
+      pinch = null;
+    }
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size < 2) return;
     e.stopPropagation(); // the token / handle under the second finger gets nothing
