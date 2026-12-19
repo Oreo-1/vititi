@@ -9,7 +9,7 @@ import * as fog from './fog.js';
 
 export { tokenDown, drawingDown, deleteSelected } from './select.js';
 export { handleDown } from './select-handles.js';
-export { imageDown, imageHandleDown, lockImage, removeImage } from './select-images.js';
+export { imageDown, imageHandleDown, lockImage, flipImage, removeImage } from './select-images.js';
 
 /** ui.tool id → its module (both fog tools share one; it reads ui.tool for reveal / hide). */
 export const pointerTools = {

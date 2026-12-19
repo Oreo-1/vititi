@@ -27,6 +27,12 @@ export function lockImage(img) {
   updateMapImage(img.id, { locked: true }).catch(report);
 }
 
+/** Mirror the image left-right (axis 'x') or upside down ('y'), along its own sides. */
+export function flipImage(img, axis) {
+  const key = axis === 'y' ? 'flip_y' : 'flip_x';
+  updateMapImage(img.id, { [key]: !img[key] }).catch(report);
+}
+
 export async function removeImage(img) {
   if (!confirm(`Delete map image "${img.name || 'image'}"?`)) return;
   clearSelection();

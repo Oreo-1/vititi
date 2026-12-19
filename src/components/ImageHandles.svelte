@@ -6,7 +6,7 @@
   import { boxCorners, rotatePoint } from '../lib/geometry.js';
   import { ui } from '../lib/ui.svelte.js';
 
-  let { img, zoom, onhandledown, onlock, ondelete } = $props();
+  let { img, zoom, onhandledown, onlock, onflip, ondelete } = $props();
   // screen px → map units for handle sizes; bigger on touch screens so a finger can hit them
   let px = $derived((ui.coarse ? 1.6 : 1) / zoom);
 
@@ -52,6 +52,11 @@
     y: Math.min(...corners.map((c) => c.y)) - 14 * px,
   });
   let lock = $derived({ x: del.x, y: del.y + 24 * px });
+  // mirror buttons under the lock: left-right, then upside down
+  let flips = $derived([
+    { axis: 'x', x: del.x, y: del.y + 48 * px, icon: '⇋', title: 'Flip left-right', on: !!img.flip_x },
+    { axis: 'y', x: del.x, y: del.y + 72 * px, icon: '⇅', title: 'Flip upside down', on: !!img.flip_y },
+  ]);
 
   function press(e, fn) {
     e.stopPropagation();
@@ -100,4 +105,11 @@
     <circle r={10 * px} fill="white" stroke="black" stroke-width={1 / zoom} />
     <text text-anchor="middle" dominant-baseline="central" font-size={11 * px}>🔒</text>
   </g>
+  {#each flips as f (f.axis)}
+    <g class="vtt-image-flip" transform="translate({f.x} {f.y})" onpointerdown={(e) => press(e, () => onflip(f.axis))} style="cursor:pointer">
+      <title>{f.title}{f.on ? ' (flipped)' : ''}</title>
+      <circle r={10 * px} fill={f.on ? '#0d6efd' : 'white'} stroke="black" stroke-width={1 / zoom} />
+      <text text-anchor="middle" dominant-baseline="central" font-size={13 * px} fill={f.on ? 'white' : 'black'}>{f.icon}</text>
+    </g>
+  {/each}
 </g>

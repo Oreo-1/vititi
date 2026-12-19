@@ -20,6 +20,17 @@
     shortTurn,
   );
   let p = $derived(pos.current);
+
+  // turned around its centre; mirrored (flip_x / flip_y) along its own sides, before turning
+  let transform = $derived.by(() => {
+    const cx = p.x + p.width / 2, cy = p.y + p.height / 2;
+    const t = [];
+    if (p.rotation) t.push(`rotate(${p.rotation} ${cx} ${cy})`);
+    if (img.flip_x || img.flip_y) {
+      t.push(`translate(${cx} ${cy}) scale(${img.flip_x ? -1 : 1} ${img.flip_y ? -1 : 1}) translate(${-cx} ${-cy})`);
+    }
+    return t.join(' ') || null;
+  });
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -30,7 +41,7 @@
   y={p.y}
   width={p.width}
   height={p.height}
-  transform={p.rotation ? `rotate(${p.rotation} ${p.x + p.width / 2} ${p.y + p.height / 2})` : null}
+  {transform}
   preserveAspectRatio="none"
   pointer-events={interactive ? 'all' : 'none'}
   style:cursor={interactive ? 'move' : null}

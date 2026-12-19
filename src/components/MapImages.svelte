@@ -115,7 +115,8 @@
           <button class="btn btn-link p-0 border-0 flex-shrink-0" title={img.locked ? 'Unlock it to move or resize it on the map' : 'Select it on the map'}
             aria-label="Select {img.name || 'image'} on the map" disabled={img.locked}
             onclick={() => { ui.tool = 'select'; selectOnly({ images: [img.id] }); }}>
-            <img src={fileUrl(img, img.image, '100x100')} alt="" width="32" height="32" style="object-fit:cover" />
+            <img src={fileUrl(img, img.image, '100x100')} alt="" width="32" height="32" style="object-fit:cover"
+              style:transform={img.flip_x || img.flip_y ? `scale(${img.flip_x ? -1 : 1}, ${img.flip_y ? -1 : 1})` : null} />
           </button>
           {#if renamingId === img.id}
             <input class="form-control form-control-sm w-auto flex-grow-1" style="min-width:0" aria-label="Image name" maxlength="200"
@@ -127,6 +128,7 @@
               title="Click to rename" aria-label="Rename {img.name || 'image'}" onclick={() => startRename(img)}>{img.name || 'Image'}</button>
           {/if}
           {#if rotationOf(img) && renamingId !== img.id}<span class="small text-muted flex-shrink-0" title="Turned {rotationOf(img)}°">↻{rotationOf(img)}°</span>{/if}
+          {#if (img.flip_x || img.flip_y) && renamingId !== img.id}<span class="small text-muted flex-shrink-0" title="Flipped {[img.flip_x && 'left-right', img.flip_y && 'upside down'].filter(Boolean).join(' and ')}">{img.flip_x ? '⇋' : ''}{img.flip_y ? '⇅' : ''}</span>{/if}
           <button class="btn btn-sm p-0 border-0" title={img.locked ? 'Locked: click to unlock' : 'Unlocked: click to lock in place'}
             aria-label="{img.locked ? 'Unlock' : 'Lock'} {img.name || 'image'}" aria-pressed={!!img.locked}
             onclick={() => run(updateMapImage(img.id, { locked: !img.locked }))}>{img.locked ? '🔒' : '🔓'}</button>

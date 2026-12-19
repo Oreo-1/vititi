@@ -396,6 +396,7 @@
               zoom={cam.zoom}
               onhandledown={(e, h) => begin(e, tools.imageHandleDown(ctx, e, selectedImage, h))}
               onlock={() => tools.lockImage(selectedImage)}
+              onflip={(axis) => tools.flipImage(selectedImage, axis)}
               ondelete={() => tools.removeImage(selectedImage)}
             />
           {/key}
