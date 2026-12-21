@@ -3,6 +3,7 @@
   // everyone else's screen; the DM's own drag stays instant.
   import { glide, shortTurn } from '../lib/glide.svelte.js';
   import { isDraggingImage } from '../lib/game.svelte.js';
+  import { opacityOf } from '../lib/geometry.js';
   import { fileUrl } from '../lib/pb.js';
 
   // interactive: the DM can grab it (Select tool, unlocked). Otherwise clicks go through it.
@@ -20,6 +21,9 @@
     shortTurn,
   );
   let p = $derived(pos.current);
+
+  // on its own, so fading an image doesn't change the timing of its moves
+  const fade = glide(() => ({ opacity: opacityOf(img) }), () => isDraggingImage(img.id));
 
   // turned around its centre; mirrored (flip_x / flip_y) along its own sides, before turning
   let transform = $derived.by(() => {
@@ -42,6 +46,7 @@
   width={p.width}
   height={p.height}
   {transform}
+  opacity={fade.current.opacity / 100}
   preserveAspectRatio="none"
   pointer-events={interactive ? 'all' : 'none'}
   style:cursor={interactive ? 'move' : null}

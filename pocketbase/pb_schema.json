@@ -489,6 +489,18 @@
         "onlyInt": false
       },
       {
+        "id": "number_mi_opacity",
+        "name": "opacity",
+        "type": "number",
+        "system": false,
+        "hidden": false,
+        "presentable": false,
+        "required": false,
+        "min": 0,
+        "max": 100,
+        "onlyInt": false
+      },
+      {
         "id": "bool_locked",
         "name": "locked",
         "type": "bool",

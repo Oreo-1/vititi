@@ -1,8 +1,8 @@
 <script>
-  // The images the viewed map is made of (DM): add more, lock, restack, delete. Moving and
-  // resizing happen on the map itself, with the Select tool.
-  import { currentMap, mapImagesOf, addMapImage, updateMapImage, deleteMapImage, moveMapImageOrder, setMapMinSize } from '../lib/game.svelte.js';
-  import { cellSize, rotationOf } from '../lib/geometry.js';
+  // The images the viewed map is made of (DM): add more, lock, restack, fade, delete. Moving,
+  // resizing, turning and flipping happen on the map itself, with the Select tool.
+  import { currentMap, mapImagesOf, addMapImage, updateMapImage, deleteMapImage, moveMapImageOrder, setMapMinSize, beginImageDrag, endImageDrag, queueImageUpdate, moveImageLocal } from '../lib/game.svelte.js';
+  import { cellSize, rotationOf, opacityOf } from '../lib/geometry.js';
   import { ui, selectOnly } from '../lib/ui.svelte.js';
   import { fileUrl } from '../lib/pb.js';
 
@@ -75,6 +75,13 @@
     else if (e.key === 'Escape') renamingId = '';
   }
 
+  // The opacity slider works like a drag on the map: shown at once here, synced live to everyone.
+  function setOpacity(img, opacity) {
+    beginImageDrag(img.id);
+    moveImageLocal(img.id, { opacity });
+    queueImageUpdate(img.id, { opacity });
+  }
+
   // the minimum map size (px); blank or 0 = none. The map still grows to fit its images.
   let minW = $derived(Number(map?.min_width) || 0);
   let minH = $derived(Number(map?.min_height) || 0);
@@ -111,6 +118,7 @@
 
     <ul class="list-group list-group-flush mb-1">
       {#each list as img, i (img.id)}
+        {@const fading = ui.selection.images.includes(img.id) && !img.locked}
         <li class="list-group-item px-1 py-1 d-flex align-items-center gap-2" class:active={ui.selection.images.includes(img.id)}>
           <button class="btn btn-link p-0 border-0 flex-shrink-0" title={img.locked ? 'Unlock it to move or resize it on the map' : 'Select it on the map'}
             aria-label="Select {img.name || 'image'} on the map" disabled={img.locked}
@@ -129,6 +137,7 @@
           {/if}
           {#if rotationOf(img) && renamingId !== img.id}<span class="small text-muted flex-shrink-0" title="Turned {rotationOf(img)}°">↻{rotationOf(img)}°</span>{/if}
           {#if (img.flip_x || img.flip_y) && renamingId !== img.id}<span class="small text-muted flex-shrink-0" title="Flipped {[img.flip_x && 'left-right', img.flip_y && 'upside down'].filter(Boolean).join(' and ')}">{img.flip_x ? '⇋' : ''}{img.flip_y ? '⇅' : ''}</span>{/if}
+          {#if opacityOf(img) < 100 && !fading}<span class="small text-muted flex-shrink-0" title="Opacity {opacityOf(img)}%">{opacityOf(img)}%</span>{/if}
           <button class="btn btn-sm p-0 border-0" title={img.locked ? 'Locked: click to unlock' : 'Unlocked: click to lock in place'}
             aria-label="{img.locked ? 'Unlock' : 'Lock'} {img.name || 'image'}" aria-pressed={!!img.locked}
             onclick={() => run(updateMapImage(img.id, { locked: !img.locked }))}>{img.locked ? '🔒' : '🔓'}</button>
@@ -140,6 +149,19 @@
           </div>
           <button class="btn btn-sm p-0 border-0 text-danger" title="Delete image" aria-label="Delete {img.name || 'image'}" onclick={() => remove(img)}>×</button>
         </li>
+        {#if fading}
+          <li class="list-group-item px-1 py-1 d-flex align-items-center gap-2 small">
+            <label for="img-opacity">Opacity</label>
+            <!-- done on release, however that ends: "change" doesn't fire if it's back where it started -->
+            <input type="range" id="img-opacity" class="form-range" min="1" max="100" step="1" value={opacityOf(img)}
+              oninput={(e) => setOpacity(img, Number(e.currentTarget.value))}
+              onchange={() => endImageDrag(img.id)}
+              onpointerup={() => endImageDrag(img.id)}
+              onpointercancel={() => endImageDrag(img.id)}
+              {@attach () => { const id = img.id; return () => endImageDrag(id); }} />
+            <span class="flex-shrink-0 text-end" style="width:2.75rem">{opacityOf(img)}%</span>
+          </li>
+        {/if}
       {:else}
         <li class="list-group-item small text-muted px-1">No images: add one above.</li>
       {/each}

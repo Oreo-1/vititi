@@ -146,6 +146,9 @@ export const isRect = (d) => d.shape === 'rect';
 /** A drawing's rotation in degrees, clockwise around its centre (only rectangles use it). */
 export const rotationOf = (d) => Number(d?.rotation) || 0;
 
+/** A map image's opacity in percent. Blank or 0 (images from before the field existed) means fully opaque. */
+export const opacityOf = (img) => Number(img?.opacity) || 100;
+
 /** Rotate point (x, y) clockwise by deg around (cx, cy). Right angles are exact, so snapped shapes stay on the grid. */
 export function rotatePoint(x, y, cx, cy, deg) {
   const rad = (deg * Math.PI) / 180;

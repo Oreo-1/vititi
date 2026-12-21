@@ -260,6 +260,7 @@
 
   // ---------- keyboard ----------
   function isTyping(e) {
+    if (e.target?.type === 'range') return false; // a slider takes no text: Esc and Delete still work
     return ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName) || e.target?.isContentEditable;
   }
 
