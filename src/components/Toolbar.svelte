@@ -48,7 +48,7 @@
     </select>
   {/if}
 
-  {#if ui.tool === 'aoe'}
+  {#if ui.tool === 'aoe' || ui.tool === 'ping'}
     <ColorPicker label="Colour" value={ui.color} onpick={(c) => (ui.color = c)} />
   {:else if recolorable.length}
     <span class="small">{recolorable.length > 1 ? `Recolour ${recolorable.length} areas:` : 'Recolour area:'}</span>

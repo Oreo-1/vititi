@@ -7,5 +7,9 @@ html, body, #app { height: 100%; margin: 0; }
 .vtt-sidebar { width: 320px; overflow-y: auto; border-left: 1px solid #ccc; }
 .token-hidden { opacity: 0.45; }
 .token-deceased .vtt-token-body { filter: grayscale(0.7) brightness(0.9); }
+/* map ping: a ring that keeps spreading out */
+.vtt-ping-ring { transform-box: fill-box; transform-origin: center; animation: vtt-ping 1s ease-out infinite; }
+@keyframes vtt-ping { from { transform: scale(0.15); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .vtt-ping-ring { animation: none; } }
 .drop-zone { border: 2px dashed #999; padding: 1rem; text-align: center; }
 .drop-zone.over { border-color: #0d6efd; }

@@ -12,7 +12,7 @@ migrate((app) => {
   app.importCollections(collections, false)
 }, (app) => {
   // Down migration: remove the collections again (children first).
-  for (const name of ["drawings", "tokens", "map_images", "game", "maps", "vititi_users"]) {
+  for (const name of ["pings", "drawings", "tokens", "map_images", "game", "maps", "vititi_users"]) {
     try {
       app.delete(app.findCollectionByNameOrId(name))
     } catch (_) {

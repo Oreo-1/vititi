@@ -8,8 +8,10 @@ export const game = $state({
   mapImages: [], // the pictures every map is made of, all maps (positions in world px)
   tokens: [], // tokens on the map currently being viewed
   drawings: [], // AoE shapes (circles and rectangles) on the viewed map
+  pings: [], // map pings on screen right now, whichever map they're on (they fade after PING_MS)
   state: null, // the single "game" record { active_map }
   players: [], // player accounts, A–Z (for assigning tokens, and naming who can move one)
+  dms: [], // DM accounts (for naming who pinged)
   viewMapId: '', // map this client is looking at (players: always the active map)
   ready: false,
   error: '',
@@ -44,6 +46,7 @@ export async function startSync() {
     unsubs.push(await pb.collection('game').subscribe('*', onGameEvent));
     unsubs.push(await pb.collection('tokens').subscribe('*', onTokenEvent));
     unsubs.push(await pb.collection('drawings').subscribe('*', onDrawingEvent));
+    unsubs.push(await pb.collection('pings').subscribe('*', onPingEvent));
     await loadPlayers();
     watchConnection();
 
@@ -67,8 +70,10 @@ export async function stopSync() {
   game.mapImages = [];
   game.tokens = [];
   game.drawings = [];
+  game.pings = [];
   game.state = null;
   game.players = [];
+  game.dms = [];
   game.viewMapId = '';
   game.ready = false;
 }
@@ -138,7 +143,7 @@ export async function resync() {
           game.state = state;
         }
         try {
-          game.players = sortByName(await pb.collection(USERS).getFullList({ filter: 'role = "player"' }));
+          setUsers(await pb.collection(USERS).getFullList());
         } catch {}
 
         // players follow the active map; the DM stays put unless their map is gone
@@ -231,7 +236,7 @@ function onGameEvent({ action, record }) {
 // Not essential: if this fails the table still loads, just without the names.
 async function loadPlayers() {
   try {
-    game.players = sortByName(await pb.collection(USERS).getFullList({ filter: 'role = "player"' }));
+    setUsers(await pb.collection(USERS).getFullList());
     unsubs.push(await pb.collection(USERS).subscribe('*', onUserEvent));
   } catch (e) {
     console.error('could not load the player list', e);
@@ -240,8 +245,13 @@ async function loadPlayers() {
 
 // new registrations, renames, and promotions to DM (which leave the player list)
 function onUserEvent({ action, record }) {
-  remove(game.players, record.id);
-  if (action !== 'delete' && record.role === 'player') game.players = sortByName([...game.players, record]);
+  const others = [...game.players, ...game.dms].filter((u) => u.id !== record.id);
+  setUsers(action === 'delete' ? others : [...others, record]);
+}
+
+function setUsers(users) {
+  game.players = sortByName(users.filter((u) => u.role === 'player'));
+  game.dms = users.filter((u) => u.role === 'dm');
 }
 
 function onTokenEvent({ action, record }) {
@@ -264,6 +274,11 @@ function onDrawingEvent({ action, record }) {
   }
   if (drawingUpdates.isBusy(record.id)) return; // we're dragging it locally; ignore our own echoes
   upsert(game.drawings, record);
+}
+
+// Only a new ping matters: each screen removes it by itself after PING_MS.
+function onPingEvent({ action, record }) {
+  if (action === 'create') showPing(record);
 }
 
 // ---------------- live drag updates (ordered, coalesced) ----------------
@@ -583,6 +598,38 @@ export async function deleteDrawing(id) {
 export async function clearDrawings({ onlyMine }) {
   const targets = game.drawings.filter((d) => !onlyMine || d.author === auth.user?.id).filter(canDeleteDrawing);
   await Promise.all(targets.map((d) => pb.collection('drawings').delete(d.id)));
+}
+
+// ---------------- map pings ----------------
+// A ping is a short-lived record: creating it is what reaches everyone, and its sender deletes
+// it again. Existing ones are never loaded, so one left behind (its sender closed the tab
+// straight away) stays invisible.
+
+const PING_MS = 4000; // how long a ping shows
+const seenPings = new Set(); // our own come back twice: as the reply and as a realtime event
+
+function showPing(ping) {
+  if (seenPings.has(ping.id)) return;
+  seenPings.add(ping.id);
+  // one per person: a new ping replaces their last
+  game.pings = [...game.pings.filter((p) => p.author !== ping.author), ping];
+  setTimeout(() => {
+    game.pings = game.pings.filter((p) => p.id !== ping.id);
+  }, PING_MS);
+}
+
+/** Point everyone on the viewed map at a spot (map coordinates). */
+export async function sendPing({ x, y, color }) {
+  const rec = await pb.collection('pings').create({ x, y, color, map: game.viewMapId, author: auth.user.id });
+  showPing(rec);
+  setTimeout(() => pb.collection('pings').delete(rec.id).catch(() => {}), PING_MS);
+}
+
+/** Who sent a ping: "Ana", or "Bob (DM)". */
+export function pingName(ping) {
+  const user = [...game.players, ...game.dms, auth.user].find((u) => u?.id === ping.author);
+  if (!user) return '?'; // the account list couldn't be loaded
+  return user.role === 'dm' ? `${user.name} (DM)` : user.name;
 }
 
 // ---------------- initiative (turn order) ----------------

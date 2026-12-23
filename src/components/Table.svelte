@@ -15,6 +15,7 @@
   import MapImage from './MapImage.svelte';
   import ImageHandles from './ImageHandles.svelte';
   import ToolPreview from './ToolPreview.svelte';
+  import Pings from './Pings.svelte';
   import InitiativeTracker from './InitiativeTracker.svelte';
   // swap these files to change the icons
   import fitMapIcon from '../assets/icons/fit-map.svg';
@@ -72,6 +73,7 @@
   let preview = $state(null); // what the tool shows while dragging (ToolPreview)
   let spaceDown = $state(false);
   let panning = $state(false);
+  let hover = null; // where the mouse is over the table (client px), for the P key
 
   // what the tools see of the table (see ToolContext in src/lib/tools/shared.js)
   const ctx = {
@@ -229,6 +231,7 @@
   }
 
   function onPointerMove(e) {
+    if (e.pointerType !== 'touch') hover = { clientX: e.clientX, clientY: e.clientY };
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch) {
       if (pinch.ids.includes(e.pointerId)) pinchMove();
@@ -264,7 +267,18 @@
     return ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName) || e.target?.isContentEditable;
   }
 
+  // P pings at the mouse. A radio button or checkbox takes no text either, and picking a tool in
+  // the toolbar leaves one focused. (Not in isTyping: Space must still tick a checkbox.)
+  function isPingKey(e) {
+    if (e.key.toLowerCase() !== 'p' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return false;
+    return !isTyping(e) || ['radio', 'checkbox'].includes(e.target.type);
+  }
+
   function onKeyDown(e) {
+    if (isPingKey(e)) {
+      if (map && hover) tools.pingAt(toWorld(hover));
+      return;
+    }
     if (isTyping(e)) return;
     if (e.code === 'Space') {
       spaceDown = true;
@@ -313,6 +327,7 @@
   onpointermove={onPointerMove}
   onpointerup={onPointerUp}
   onpointercancel={onPointerUp}
+  onpointerleave={() => (hover = null)}
   oncontextmenu={(e) => e.preventDefault()}
   ondragover={onDragOver}
   ondrop={onDrop}
@@ -415,11 +430,12 @@
         {#if ui.coarse}
           pinch = zoom · drag empty map = pan · hold a token or area = add to selection
         {:else}
-          wheel = zoom · right/middle drag or Space+drag = pan · Shift+click/drag = add to selection
+          wheel = zoom · right/middle drag or Space+drag = pan · Shift+click/drag = add to selection · P = ping
         {/if}
       </div>
       <InitiativeTracker />
     {/if}
+    <Pings mapId={map.id} {cam} width={cw} height={ch} />
   {/if}
   <!-- outside the map check: the DM needs the sidebar to upload the first map -->
   <!-- top left: fullscreen, with Fit map below it -->

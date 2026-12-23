@@ -4,10 +4,12 @@
 // Presses on tokens, areas, handles and map images go to the Select tool's own handlers.
 import * as select from './select.js';
 import * as measure from './measure.js';
+import * as ping from './ping.js';
 import * as aoe from './aoe.js';
 import * as fog from './fog.js';
 
 export { tokenDown, drawingDown, deleteSelected } from './select.js';
+export { pingAt } from './ping.js';
 export { handleDown } from './select-handles.js';
 export { imageDown, imageHandleDown, lockImage, flipImage, removeImage } from './select-images.js';
 
@@ -15,6 +17,7 @@ export { imageDown, imageHandleDown, lockImage, flipImage, removeImage } from '.
 export const pointerTools = {
   select,
   measure,
+  ping,
   aoe,
   'fog-reveal': fog,
   'fog-hide': fog,

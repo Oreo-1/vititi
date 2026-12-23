@@ -236,3 +236,17 @@ export function hexPatternPath(size) {
     d: `M ${w / 2} 0 L ${w} ${r / 2} L ${w} ${1.5 * r} L ${w / 2} ${2 * r} L 0 ${1.5 * r} L 0 ${r / 2} Z M ${w / 2} ${2 * r} L ${w / 2} ${3 * r}`,
   };
 }
+
+// ---------- off-screen pings ----------
+
+/**
+ * Where to draw the arrow for a point outside a w × h screen: on the line from the middle of the
+ * screen to the point, `margin` px in from the edge, with the angle it points at (degrees,
+ * clockwise, 0 = right). Null when the point is on screen.
+ */
+export function edgePoint(sx, sy, w, h, margin) {
+  if (sx >= 0 && sx <= w && sy >= 0 && sy <= h) return null;
+  const dx = sx - w / 2, dy = sy - h / 2;
+  const k = Math.min((w / 2 - margin) / Math.abs(dx), (h / 2 - margin) / Math.abs(dy)); // x / 0 = Infinity: the other side decides
+  return { x: w / 2 + dx * k, y: h / 2 + dy * k, angle: (Math.atan2(dy, dx) * 180) / Math.PI };
+}
