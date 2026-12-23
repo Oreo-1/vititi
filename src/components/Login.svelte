@@ -1,5 +1,5 @@
 <script>
-  import { login, register } from '../lib/auth.svelte.js';
+  import { login, register, errorText } from '../lib/auth.svelte.js';
 
   let mode = $state('login');
   let password = $state('');
@@ -15,11 +15,7 @@
       if (mode === 'login') await login(name, password);
       else await register(name, password);
     } catch (err) {
-      error = err?.response?.message || err?.message || 'Failed';
-      const fields = err?.response?.data;
-      if (fields && Object.keys(fields).length) {
-        error += ' — ' + Object.entries(fields).map(([k, v]) => `${k}: ${v.message}`).join('; ');
-      }
+      error = errorText(err, { name: 'Username', password: 'Password' });
     } finally {
       busy = false;
     }
@@ -34,7 +30,7 @@
   </ul>
   <form onsubmit={submit}>
     <div class="mb-3">
-      <label class="form-label" for="name">Name</label>
+      <label class="form-label" for="name">Username</label>
       <input id="name" class="form-control" bind:value={name} autocomplete="username" minlength="2" maxlength="50" required />
     </div>
     <div class="mb-3">

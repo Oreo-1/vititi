@@ -95,6 +95,20 @@
         "primaryKey": false
       },
       {
+        "id": "text_display_name",
+        "name": "display_name",
+        "type": "text",
+        "system": false,
+        "hidden": false,
+        "presentable": false,
+        "required": false,
+        "min": 0,
+        "max": 50,
+        "pattern": "",
+        "autogeneratePattern": "",
+        "primaryKey": false
+      },
+      {
         "id": "select_role",
         "name": "role",
         "type": "select",

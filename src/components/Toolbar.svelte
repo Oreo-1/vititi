@@ -1,8 +1,9 @@
 <script>
-  import { auth, isDM, logout } from '../lib/auth.svelte.js';
+  import { isDM } from '../lib/auth.svelte.js';
   import { game, canEditDrawing, recolorDrawings } from '../lib/game.svelte.js';
   import { ui, TOOLS, isSelected } from '../lib/ui.svelte.js';
   import ColorPicker from './ColorPicker.svelte';
+  import UserMenu from './UserMenu.svelte';
 
   let activeMapName = $derived(game.maps.find((m) => m.id === game.state?.active_map)?.name || '—');
   let tools = $derived(TOOLS.filter((t) => !t.dmOnly || isDM()));
@@ -62,7 +63,6 @@
 
   <span class="ms-auto small">
     Active map: <strong>{activeMapName}</strong>
-    | {auth.user?.name} ({isDM() ? 'DM' : 'Player'})
   </span>
-  <button class="btn btn-sm btn-outline-secondary" onclick={logout}>Logout</button>
+  <UserMenu />
 </nav>

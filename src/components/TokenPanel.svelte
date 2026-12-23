@@ -1,5 +1,5 @@
 <script>
-  import { isDM } from '../lib/auth.svelte.js';
+  import { isDM, displayName, accountLabel } from '../lib/auth.svelte.js';
   import { game, currentMap, createToken, cloneToken, updateToken, deleteToken, initiativeOrder, addToInitiative, removeFromInitiative, sortByName, canMoveToken, canRestyleToken } from '../lib/game.svelte.js';
   import { ui, selectOnly, clearSelection, isSelected, pick } from '../lib/ui.svelte.js';
   import { snapToken, cellSize } from '../lib/geometry.js';
@@ -54,7 +54,7 @@
   // ---- assigned players: they (and the DM) can move the token; nobody assigned = only the DM,
   // unless "Anyone can move" is on
   let owners = $derived(selected?.owners || []);
-  let ownerNames = $derived(game.players.filter((p) => owners.includes(p.id)).map((p) => p.name).join(', '));
+  let ownerNames = $derived(game.players.filter((p) => owners.includes(p.id)).map(displayName).join(', '));
 
   function setOwner(userId, on) {
     // add/remove just this one on the server, so quick clicks can't undo each other
@@ -208,7 +208,7 @@
                   <div class="form-check mb-0">
                     <input class="form-check-input" type="checkbox" id="towner-{p.id}" checked={owners.includes(p.id)}
                       onchange={(e) => setOwner(p.id, e.currentTarget.checked)} />
-                    <label class="form-check-label small" for="towner-{p.id}">{p.name || '(unnamed)'}</label>
+                    <label class="form-check-label small" for="towner-{p.id}">{accountLabel(p)}</label>
                   </div>
                 {/each}
               </div>
@@ -269,7 +269,7 @@
                   <div class="form-check mb-0">
                     <input class="form-check-input" type="checkbox" id="tmowner-{p.id}" checked={n === chosen.length} use:mixed={n > 0 && n < chosen.length}
                       onchange={(e) => setOwnerAll(p.id, e.currentTarget.checked)} />
-                    <label class="form-check-label small" for="tmowner-{p.id}">{p.name || '(unnamed)'}{#if n > 0 && n < chosen.length}<span class="text-muted ms-1">({n} of {chosen.length})</span>{/if}</label>
+                    <label class="form-check-label small" for="tmowner-{p.id}">{accountLabel(p)}{#if n > 0 && n < chosen.length}<span class="text-muted ms-1">({n} of {chosen.length})</span>{/if}</label>
                   </div>
                 {/each}
               </div>

@@ -1,6 +1,6 @@
 // Central client-side state + PocketBase realtime sync.
 import { pb, fileUrl } from './pb.js';
-import { auth, isDM, USERS } from './auth.svelte.js';
+import { auth, isDM, displayName, USERS } from './auth.svelte.js';
 import { cellSize, imageBounds } from './geometry.js';
 
 export const game = $state({
@@ -250,9 +250,12 @@ function onUserEvent({ action, record }) {
 }
 
 function setUsers(users) {
-  game.players = sortByName(users.filter((u) => u.role === 'player'));
+  game.players = users.filter((u) => u.role === 'player').sort((a, b) => byName.compare(displayName(a), displayName(b)));
   game.dms = users.filter((u) => u.role === 'dm');
 }
+
+/** An account by id. The lists are kept up to date live, so they come before our own login's copy. */
+export const findUser = (id) => [...game.players, ...game.dms, auth.user].find((u) => u?.id === id);
 
 function onTokenEvent({ action, record }) {
   // a deleted token leaves the turn order (events arrive for every map, so this covers them all)
@@ -627,9 +630,9 @@ export async function sendPing({ x, y, color }) {
 
 /** Who sent a ping: "Ana", or "Bob (DM)". */
 export function pingName(ping) {
-  const user = [...game.players, ...game.dms, auth.user].find((u) => u?.id === ping.author);
+  const user = findUser(ping.author);
   if (!user) return '?'; // the account list couldn't be loaded
-  return user.role === 'dm' ? `${user.name} (DM)` : user.name;
+  return user.role === 'dm' ? `${displayName(user)} (DM)` : displayName(user);
 }
 
 // ---------------- initiative (turn order) ----------------

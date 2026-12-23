@@ -15,6 +15,15 @@ pb.authStore.onChange(() => {
 
 export const isDM = () => auth.user?.role === 'dm';
 
+/** The name everyone sees: the shown name from the profile, or the username without one. */
+export const displayName = (user) => user?.display_name?.trim() || user?.name || '';
+
+/** For the DM: "Thorin (ana)", so it's clear whose account a shown name belongs to. */
+export function accountLabel(user) {
+  const shown = displayName(user);
+  return shown === user?.name ? shown : `${shown} (${user?.name})`;
+}
+
 /** Log in with name + password (vititi_users uses `name` as its identity field). */
 export async function login(name, password) {
   pb.authStore.clear();
@@ -35,4 +44,37 @@ export async function register(name, password) {
 
 export function logout() {
   pb.authStore.clear();
+}
+
+/** Change your own username (`name`, for logging in) and shown name (blank = the username). */
+export async function updateProfile({ name, display_name }) {
+  await pb.collection(USERS).update(auth.user.id, { name: name.trim(), display_name: display_name.trim() });
+}
+
+/**
+ * Change your own password. That ends every login of the account, this one too, so log straight
+ * back in with the new one. The realtime connection still belongs to the old login afterwards:
+ * restart the sync (stopSync, startSync).
+ */
+export async function changePassword(current, next) {
+  pb.autoClearAuthStore(false); // anything sent with the old token in between must not log us out
+  try {
+    const user = await pb.collection(USERS).update(auth.user.id, { oldPassword: current, password: next, passwordConfirm: next });
+    try {
+      // without the old token, which is refused now
+      await pb.collection(USERS).authWithPassword(user.name, next, { headers: { Authorization: '' } });
+    } catch (e) {
+      console.error('could not log back in', e);
+      logout(); // the password did change: back to the login screen
+    }
+  } finally {
+    pb.autoClearAuthStore(true);
+  }
+}
+
+/** A PocketBase error as text, with what's wrong per field. labels: field → the name to show. */
+export function errorText(err, labels = {}) {
+  const text = err?.response?.message || err?.message || 'Failed';
+  const fields = Object.entries(err?.response?.data || {});
+  return fields.length ? `${text} — ${fields.map(([k, v]) => `${labels[k] || k}: ${v.message}`).join('; ')}` : text;
 }
