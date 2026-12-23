@@ -1,12 +1,14 @@
 <script>
-  // Top right of the toolbar: who you're logged in as, with a menu to edit your profile or log out.
+  // Top right of the toolbar: who you're logged in as, with a menu to edit your profile,
+  // manage backups (DM) or log out.
   import { auth, isDM, displayName, logout } from '../lib/auth.svelte.js';
   import { findUser } from '../lib/game.svelte.js';
   import Profile from './Profile.svelte';
+  import Backups from './Backups.svelte';
 
   let user = $derived(findUser(auth.user?.id));
   let open = $state(false);
-  let editing = $state(false);
+  let shown = $state(''); // the open window: profile | backups
   let root = $state();
   let toggle = $state();
 
@@ -24,10 +26,10 @@
     }
   }
 
-  function edit() {
+  function show(name) {
     open = false;
     toggle.focus(); // gets the focus back when the window closes
-    editing = true;
+    shown = name;
   }
 </script>
 
@@ -40,11 +42,14 @@
     <span class="text-truncate" style="max-width:12rem">{displayName(user)}</span>&nbsp;({isDM() ? 'DM' : 'Player'})
   </button>
   <div class="dropdown-menu" class:show={open} style="left:auto;right:0">
-    <button type="button" class="dropdown-item" onclick={edit}>Edit profile</button>
+    <button type="button" class="dropdown-item" onclick={() => show('profile')}>Edit profile</button>
+    {#if isDM()}<button type="button" class="dropdown-item" onclick={() => show('backups')}>Save / Load</button>{/if}
     <button type="button" class="dropdown-item" onclick={logout}>Logout</button>
   </div>
 </div>
 
-{#if editing}
-  <Profile {user} onclose={() => (editing = false)} />
+{#if shown === 'profile'}
+  <Profile {user} onclose={() => (shown = '')} />
+{:else if shown === 'backups'}
+  <Backups onclose={() => (shown = '')} />
 {/if}

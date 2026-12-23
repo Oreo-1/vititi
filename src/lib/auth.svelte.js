@@ -46,6 +46,28 @@ export function logout() {
   pb.authStore.clear();
 }
 
+let changingPassword = false; // our login is void for a moment, until we're logged back in
+
+/**
+ * Asks the server whether our login still counts (it may not after a backup was restored), since
+ * PocketBase can answer an outdated one with empty lists. → false if it was refused, which logs
+ * out. When the server can't be reached the login is kept.
+ */
+export async function checkLogin() {
+  const token = pb.authStore.token;
+  if (!token || changingPassword) return !!token;
+  try {
+    // sent by hand: authRefresh() would store its answer, even if we logged out meanwhile
+    await pb.send(`/api/collections/${USERS}/auth-refresh`, { method: 'POST' });
+  } catch (e) {
+    if (e?.status === 401 && !changingPassword && (!pb.authStore.token || pb.authStore.token === token)) {
+      logout();
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Change your own username (`name`, for logging in) and shown name (blank = the username). */
 export async function updateProfile({ name, display_name }) {
   await pb.collection(USERS).update(auth.user.id, { name: name.trim(), display_name: display_name.trim() });
@@ -57,6 +79,7 @@ export async function updateProfile({ name, display_name }) {
  * restart the sync (stopSync, startSync).
  */
 export async function changePassword(current, next) {
+  changingPassword = true;
   pb.autoClearAuthStore(false); // anything sent with the old token in between must not log us out
   try {
     const user = await pb.collection(USERS).update(auth.user.id, { oldPassword: current, password: next, passwordConfirm: next });
@@ -69,6 +92,7 @@ export async function changePassword(current, next) {
     }
   } finally {
     pb.autoClearAuthStore(true);
+    changingPassword = false;
   }
 }
 

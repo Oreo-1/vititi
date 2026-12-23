@@ -109,9 +109,15 @@ The sidebar on the right has three cards, top to bottom: **Map** (DM only: Maps,
 - **Who can move a token:** only the DM, by default. Tick players under 👤 Assigned players on a selected token, and they can move it too. Tick several to share it. Assigned players can also rename the token and replace its image from the sidebar, for example to name their own character. Switch on 🔓 **Anyone can move** for tokens the whole table should push around, like a cart or a door. That covers moving only: renaming and the image stay with the assigned players. A player who selects a token they can't move is told who can, e.g. "Only Ana, Bob (& the DM) can move this token." In the token list, 🔓 marks tokens anyone can move, and the DM also sees 👤 on assigned ones.
 - **Fog:** turn it on in Map settings, then drag rectangles with the **Reveal Fog** and **Hide Fog** tools. "Cover all" and "Reveal all" reset it. Every change fades in over a moment on everyone's screen; change `FOG_FADE_MS` in `src/components/Fog.svelte` to adjust how long. The DM sees fog at 50% opacity; players see it solid. Fog edges are softened, fading inward from the edge of each revealed area; change `FOG_SOFTNESS` in `src/lib/geometry.js` to adjust this. If a player drops a token with its center in the fog, it goes back to where the drag started. The DM can place tokens anywhere.
 - **Initiative:** the tracker in the bottom-left corner of the map holds the turn order, with whoever is acting now at the bottom (marked ▶). Add tokens with **+ Add all** (every token on the viewed map) or **Add to initiative** on a selected token. **Next ▶** sends the current token to the back of the queue: its card swipes out to the left while the highlight moves up to the next token, then the card slides back in at the top of the list while the others move down. Everyone sees the same animation. Drag an entry up or down to move its turn earlier or later (action advance or delay), and × removes it. Deleted tokens drop out automatically. Players see the same order live, without hidden tokens, but can't change it. ▾ collapses the tracker for you only.
+- **Backups:** in the menu under your name at the top right. A backup is a copy of the whole PocketBase server: every map, token and image, and all accounts. PocketBase only lets its superuser handle backups, so log in with the dashboard's email and password (with the bundled PocketBase: `PB_ADMIN_EMAIL` and `PB_ADMIN_PASSWORD`). That login is forgotten when you close the window. An account with two-step login only works in the dashboard.
+  - **Make backup** adds one to the list, which also shows those made in the dashboard. It can take a while on a big server.
+  - **Download** it to keep a copy somewhere else: backups are stored with PocketBase's own data (the `pb_data` volume in Docker), so losing that loses them too. A backup contains password hashes, so keep it private.
+  - **Upload backup** sends a downloaded backup to the server, for example to move everything to a new machine. It's only added to the list; use **Restore…** to apply it. Use the same PocketBase version as the backup came from, or a newer one. The bundled setup has no size limit for this, but your own reverse proxy or tunnel in front may have one.
+  - **Restore…** puts *everything* back as it was, accounts and passwords too, and any other app's data in the same PocketBase. Type the backup's name to confirm. By default the current state is backed up first (`…_before-restore.zip`). PocketBase then restarts and everyone's table reloads; accounts whose login doesn't exist in the backup go to the login screen.
+  - After restoring a backup from before a schema change, import the schema again (see "Updating an existing database"). The superuser's password also goes back to the one in the backup; the bundled PocketBase applies the one from `.env` again the next time its container restarts.
 
 **Everyone**
-- **Profile:** the button with your name at the top right opens a menu with **Edit profile** and **Logout**. In the profile you can set:
+- **Profile:** the button with your name at the top right opens a menu with **Edit profile** and **Logout** (and **Backups** for the DM). In the profile you can set:
   - **Shown name:** what everyone sees, e.g. your character's name: on your pings, in the toolbar, and where the app says who can move a token. Leave it blank to show your username. Two people can pick the same one, so the DM sees "Thorin (ana)", with the username, when assigning players to a token.
   - **Username:** what you log in with. It must be unique.
   - **Password:** press **Change password** to show the fields. It needs your current one. You stay logged in here (the table reloads for a moment), and your other devices have to log in again. If someone forgot theirs, set a new one for them in the PocketBase dashboard (**vititi_users** → their record).
@@ -138,6 +144,7 @@ src/
   lib/pb.js            PocketBase client (reads VITE_PB_URL)
   lib/auth.svelte.js   login/register/logout, profile and password changes, current user, isDM()
   lib/game.svelte.js   shared state + realtime subscriptions + CRUD
+  lib/backups.js       server backups, with the superuser's login (DM)
   lib/ui.svelte.js     local UI state (current tool, snap, colour…)
   lib/geometry.js      grid snapping (square/hex), distances, AoE shapes
   lib/glide.svelte.js  smooth movement of others' edits
@@ -157,8 +164,9 @@ src/
     Pings.svelte       map pings, or arrows at the screen edge for those out of view
     Grid/Fog/Token/Drawing/DrawingHandles/MapImage/ImageHandles/Ruler.svelte   SVG layers
     Toolbar, ColorPicker, Sidebar, MapManager, MapImages, MapSettings, TokenPanel, DrawingList, Login
-    UserMenu.svelte    the account button at the top right: Edit profile, Logout
+    UserMenu.svelte    the account button at the top right: Edit profile, Backups (DM), Logout
     Profile.svelte     the Edit profile window: shown name, username, password
+    Backups.svelte     the Backups window (DM)
 ```
 
 Rendering is one SVG: map images (bottom to top) → grid → drawings → tokens → fog → handles → live previews, with map pings in an overlay on top. Each tool exports `down(ctx, e)`, called when you press on empty map with that tool; to start a drag it returns `{ move(e), end(), cancel() }` (any can be left out), and Table.svelte calls those on pointer move, release and Esc. To add a tool, write a module like `measure.js`, list it in `pointerTools` in `lib/tools/index.js`, and add it to `TOOLS` in `lib/ui.svelte.js` so the toolbar shows it. World coordinates are map pixels, with (0, 0) at the map's top-left corner. Useful CSS hooks for styling: `.vtt-map-image`, `.vtt-token`, `.token-hidden`, `.token-deceased`, `.vtt-token-body`, `.vtt-token-skull`, `.vtt-grid-line`, `.vtt-fog`, `.vtt-drawing`, `.vtt-drawing-handle`, `.vtt-ruler`, `.vtt-marquee`, `.vtt-ping`, `.vtt-ping-arrow`. CSS beats SVG presentation attributes, so for example `.vtt-grid-line { stroke: red }` works.

@@ -1,6 +1,6 @@
 // Central client-side state + PocketBase realtime sync.
 import { pb, fileUrl } from './pb.js';
-import { auth, isDM, displayName, USERS } from './auth.svelte.js';
+import { auth, isDM, displayName, checkLogin, USERS } from './auth.svelte.js';
 import { cellSize, imageBounds } from './geometry.js';
 
 export const game = $state({
@@ -37,6 +37,7 @@ export async function startSync() {
   game.ready = false;
   game.error = '';
   try {
+    if (!(await checkLogin())) return; // back at the login screen
     game.maps = await pb.collection('maps').getFullList({ sort: 'created' });
     game.mapImages = await pb.collection('map_images').getFullList({ sort: 'order,created' });
     game.state = await loadOrCreateGameState();
@@ -130,6 +131,7 @@ export async function resync() {
     do {
       resyncAgain = false;
       try {
+        if (!(await checkLogin()) || stale()) break;
         const [maps, images, state] = await Promise.all([
           pb.collection('maps').getFullList({ sort: 'created' }),
           pb.collection('map_images').getFullList({ sort: 'order,created' }),
