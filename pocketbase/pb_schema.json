@@ -324,15 +324,6 @@
         "onlyInt": false
       },
       {
-        "id": "bool_grid_visible",
-        "name": "grid_visible",
-        "type": "bool",
-        "system": false,
-        "hidden": false,
-        "presentable": false,
-        "required": false
-      },
-      {
         "id": "json_fog",
         "name": "fog",
         "type": "json",
@@ -427,7 +418,8 @@
           "video/webm"
         ],
         "thumbs": [
-          "100x100"
+          "100x100",
+          "100x100f"
         ],
         "protected": false
       },

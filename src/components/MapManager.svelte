@@ -1,7 +1,7 @@
 <script>
-  import { game, mapImagesOf, updateMap, deleteMap, setActiveMap, setViewMap } from '../lib/game.svelte.js';
+  import { game, updateMap, deleteMap, setActiveMap, setViewMap } from '../lib/game.svelte.js';
   import NewMap from './NewMap.svelte';
-  import MediaThumb from './MediaThumb.svelte';
+  import MapThumb from './MapThumb.svelte';
 
   let creating = $state(false); // the New map window is open
   let error = $state('');
@@ -51,14 +51,9 @@
 
   <ul class="list-group list-group-flush">
     {#each game.maps as m (m.id)}
-      {@const base = mapImagesOf(m.id)[0]}
       <li class="list-group-item px-1" class:active={game.viewMapId === m.id}>
         <div class="d-flex align-items-center gap-2">
-          {#if base}
-            <MediaThumb img={base} size={40} />
-          {:else}
-            <span class="flex-shrink-0 bg-secondary-subtle" style="width:40px;height:40px"></span>
-          {/if}
+          <MapThumb map={m} size={40} />
           {#if renamingId === m.id}
             <input class="form-control form-control-sm w-auto flex-grow-1" style="min-width:0" aria-label="Map name" maxlength="200"
               bind:value={newName} use:focusAndSelect onkeydown={onRenameKey} onblur={commitRename} />

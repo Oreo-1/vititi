@@ -423,7 +423,6 @@ export async function createMap({ name, width, height }) {
     grid_size: 70,
     grid_offset_x: 0,
     grid_offset_y: 0,
-    grid_visible: true,
     fog: { enabled: false, ops: [] },
   });
   upsert(game.maps, rec);

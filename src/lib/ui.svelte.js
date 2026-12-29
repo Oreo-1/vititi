@@ -1,10 +1,17 @@
 import { isDM } from './auth.svelte.js';
 
+const GRID_KEY = 'vititi-show-grid'; // remembered in this browser
+
+function gridWasShown() {
+  try { return localStorage.getItem(GRID_KEY) !== 'off'; } catch { return true; } // storage can be blocked
+}
+
 // Local-only UI state (not synced).
 export const ui = $state({
   tool: 'select', // select | measure | ping | aoe | fog-reveal | fog-hide
   aoeShape: 'circle', // circle | half | quarter | cone | rect (saved as the drawing's shape)
   snap: false,
+  showGrid: gridWasShown(), // everyone's own choice; change it with setShowGrid
   measureRule: 'euclid', // 5e | alt | euclid
   color: '#ff3b30',
   // what's selected with the Select tool: ids of tokens and drawings (several via marquee or
@@ -16,6 +23,11 @@ export const ui = $state({
   // touch screen present (phones, tablets): bigger handles, touch hints
   coarse: false,
 });
+
+export function setShowGrid(on) {
+  ui.showGrid = on;
+  try { localStorage.setItem(GRID_KEY, on ? 'on' : 'off'); } catch {}
+}
 
 // Touch tuning: how long to hold a token or area to add it to (or take it out of) the
 // selection, and how far (px) a finger may wander before a press counts as a drag.

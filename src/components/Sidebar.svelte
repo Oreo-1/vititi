@@ -1,6 +1,6 @@
 <script>
   import { isDM } from '../lib/auth.svelte.js';
-  import { game } from '../lib/game.svelte.js';
+  import { game, currentMap } from '../lib/game.svelte.js';
   import { ui } from '../lib/ui.svelte.js';
   import MapManager from './MapManager.svelte';
   import MapSettings from './MapSettings.svelte';
@@ -13,12 +13,14 @@
   {#if !game.ready && !game.error}
     <div class="text-muted small">Connecting…</div>
   {/if}
-  {#if isDM()}
+  {#if isDM() || currentMap()}
     <section class="card mb-2">
       <h2 class="card-header h6 mb-0 px-2">Map</h2>
       <div class="card-body p-2 vstack gap-3">
-        <MapManager />
-        <MapMedia />
+        {#if isDM()}
+          <MapManager />
+          <MapMedia />
+        {/if}
         <MapSettings />
       </div>
     </section>

@@ -372,7 +372,7 @@
         {/if}
 
         <!-- 2. grid -->
-        {#if map.grid_visible}
+        {#if ui.showGrid}
           <Grid {map} zoom={cam.zoom} />
         {/if}
 
