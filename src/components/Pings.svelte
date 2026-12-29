@@ -2,7 +2,7 @@
   // Map pings: a pulse with the sender's name, or an arrow at the edge of the screen when the
   // spot is out of view. Drawn over the table in screen px, so the size doesn't follow the zoom.
   import { fade } from 'svelte/transition';
-  import { game, pingName } from '../lib/game.svelte.js';
+  import { game, pingKey, pingName } from '../lib/game.svelte.js';
   import { edgePoint } from '../lib/geometry.js';
 
   let { mapId, cam, width, height } = $props();
@@ -15,7 +15,7 @@
 {/snippet}
 
 <svg class="vtt-pings position-absolute top-0 start-0" style="pointer-events:none;z-index:2">
-  {#each game.pings.filter((p) => p.map === mapId) as p (p.id)}
+  {#each game.pings.filter((p) => p.map === mapId) as p (pingKey(p))}
     {@const x = cam.x + p.x * cam.zoom}
     {@const y = cam.y + p.y * cam.zoom}
     {@const edge = edgePoint(x, y, width, height, MARGIN)}

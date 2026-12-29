@@ -281,9 +281,9 @@ function onDrawingEvent({ action, record }) {
   upsert(game.drawings, record);
 }
 
-// Only a new ping matters: each screen removes it by itself after PING_MS.
+// Every change is a new ping; each screen removes it by itself after PING_MS.
 function onPingEvent({ action, record }) {
-  if (action === 'create') showPing(record);
+  if (action !== 'delete') showPing(record);
 }
 
 // ---------------- live drag updates (ordered, coalesced) ----------------
@@ -606,28 +606,46 @@ export async function clearDrawings({ onlyMine }) {
 }
 
 // ---------------- map pings ----------------
-// A ping is a short-lived record: creating it is what reaches everyone, and its sender deletes
-// it again. Existing ones are never loaded, so one left behind (its sender closed the tab
-// straight away) stays invisible.
+// Everyone has one ping record, with the same id as their account, that moves with every ping:
+// that change is what reaches everyone. Records are never loaded, so what's in the database is
+// just the last ping, and only a new one shows.
 
 const PING_MS = 4000; // how long a ping shows
 const seenPings = new Set(); // our own come back twice: as the reply and as a realtime event
 
+/** Tells one ping from the next, since a person's pings all have the same id. */
+export const pingKey = (ping) => `${ping.id} ${ping.updated}`;
+
 function showPing(ping) {
-  if (seenPings.has(ping.id)) return;
-  seenPings.add(ping.id);
+  const key = pingKey(ping);
+  if (seenPings.has(key)) return;
+  seenPings.add(key);
   // one per person: a new ping replaces their last
   game.pings = [...game.pings.filter((p) => p.author !== ping.author), ping];
   setTimeout(() => {
-    game.pings = game.pings.filter((p) => p.id !== ping.id);
+    game.pings = game.pings.filter((p) => pingKey(p) !== key);
   }, PING_MS);
 }
 
 /** Point everyone on the viewed map at a spot (map coordinates). */
 export async function sendPing({ x, y, color }) {
-  const rec = await pb.collection('pings').create({ x, y, color, map: game.viewMapId, author: auth.user.id });
-  showPing(rec);
-  setTimeout(() => pb.collection('pings').delete(rec.id).catch(() => {}), PING_MS);
+  showPing(await savePing(auth.user.id, { x, y, color, map: game.viewMapId }));
+}
+
+async function savePing(id, data) {
+  const pings = pb.collection('pings');
+  try {
+    return await pings.update(id, data);
+  } catch (e) {
+    if (e?.status !== 404) throw e;
+  }
+  // no record yet: their first ping, or the map their last one was on has been deleted
+  try {
+    return await pings.create({ ...data, id, author: id });
+  } catch (e) {
+    // another device of theirs may have just made it
+    return pings.update(id, data).catch(() => { throw e; });
+  }
 }
 
 /** Who sent a ping: "Ana", or "Bob (DM)". */

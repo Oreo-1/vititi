@@ -942,8 +942,8 @@
     "system": false,
     "listRule": "@request.auth.id != \"\"",
     "viewRule": "@request.auth.id != \"\"",
-    "createRule": "@request.auth.id != \"\" && @request.body.author = @request.auth.id",
-    "updateRule": null,
+    "createRule": "@request.auth.id != \"\" && @request.body.id = @request.auth.id && @request.body.author = @request.auth.id",
+    "updateRule": "id = @request.auth.id && @request.body.author:isset = false",
     "deleteRule": "author = @request.auth.id || @request.auth.role = \"dm\"",
     "fields": [
       {
