@@ -12,8 +12,8 @@
   import Token from './Token.svelte';
   import Drawing from './Drawing.svelte';
   import DrawingHandles from './DrawingHandles.svelte';
-  import MapImage from './MapImage.svelte';
-  import ImageHandles from './ImageHandles.svelte';
+  import MapMediaItem from './MapMediaItem.svelte';
+  import MediaHandles from './MediaHandles.svelte';
   import ToolPreview from './ToolPreview.svelte';
   import Pings from './Pings.svelte';
   import InitiativeTracker from './InitiativeTracker.svelte';
@@ -345,6 +345,10 @@
       {/if}
     </div>
   {:else}
+    <!-- the map's images, GIFs and videos, bottom to top; everything else is drawn over them -->
+    <div class="vtt-map-media" style:transform="translate({cam.x}px, {cam.y}px) scale({cam.zoom})">
+      {#each images as img (img.id)}<MapMediaItem {img} />{/each}
+    </div>
     <svg>
       <defs>
         <clipPath id="token-clip" clipPathUnits="objectBoundingBox">
@@ -352,13 +356,19 @@
         </clipPath>
       </defs>
       <g transform="translate({cam.x} {cam.y}) scale({cam.zoom})">
-        <!-- 1. the map's images, bottom to top; without any, a plain backdrop so the map can be seen -->
+        <!-- 1. boxes to grab the unlocked images by (DM); without images, a plain backdrop so the map can be seen -->
         {#if !images.length}
           <rect class="vtt-map-empty" x="0" y="0" width={map.width} height={map.height} fill="#777" pointer-events="none" />
         {/if}
-        {#each images as img (img.id)}
-          <MapImage {img} interactive={editImages && !img.locked} onpointerdown={(e) => begin(e, tools.imageDown(ctx, e, img))} />
-        {/each}
+        {#if editImages}
+          {#each images.filter((i) => !i.locked) as img (img.id)}
+            {@const r = { x: Number(img.x) || 0, y: Number(img.y) || 0, w: Number(img.width) || 0, h: Number(img.height) || 0 }}
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <rect class="vtt-map-image-grab" x={r.x} y={r.y} width={r.w} height={r.h} fill="none" pointer-events="all" style="cursor:move"
+              transform="rotate({G.rotationOf(img)} {r.x + r.w / 2} {r.y + r.h / 2})"
+              onpointerdown={(e) => begin(e, tools.imageDown(ctx, e, img))} />
+          {/each}
+        {/if}
 
         <!-- 2. grid -->
         {#if map.grid_visible}
@@ -410,7 +420,7 @@
         <!-- 7. handles for the selected map image (DM) -->
         {#if selectedImage && editImages}
           {#key selectedImage.id}
-            <ImageHandles
+            <MediaHandles
               img={selectedImage}
               zoom={cam.zoom}
               onhandledown={(e, h) => begin(e, tools.imageHandleDown(ctx, e, selectedImage, h))}

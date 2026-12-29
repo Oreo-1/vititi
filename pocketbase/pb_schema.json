@@ -414,14 +414,17 @@
         "presentable": false,
         "required": true,
         "maxSelect": 1,
-        "maxSize": 52428800,
+        "maxSize": 209715200,
         "mimeTypes": [
           "image/jpeg",
           "image/png",
           "image/webp",
           "image/gif",
           "image/avif",
-          "image/svg+xml"
+          "image/svg+xml",
+          "video/mp4",
+          "video/x-m4v",
+          "video/webm"
         ],
         "thumbs": [
           "100x100"
@@ -535,6 +538,15 @@
       {
         "id": "bool_mi_flip_y",
         "name": "flip_y",
+        "type": "bool",
+        "system": false,
+        "hidden": false,
+        "presentable": false,
+        "required": false
+      },
+      {
+        "id": "bool_mi_play_once",
+        "name": "play_once",
         "type": "bool",
         "system": false,
         "hidden": false,

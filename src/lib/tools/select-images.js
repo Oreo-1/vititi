@@ -1,4 +1,4 @@
-// Select / Move tool, part 3: the map's images (DM). Pressing an unlocked image selects it on its
+// Select / Move tool, part 3: the map's images, GIFs and videos (DM). Pressing an unlocked image selects it on its
 // own and drags it; its corner handles resize it and its blue knob turns it.
 import {
   beginImageDrag, endImageDrag, queueImageUpdate, moveImageLocal,
@@ -15,7 +15,7 @@ export function imageDown(ctx, e, img) {
   return editImage(ctx, e, img, { mode: 'move' });
 }
 
-/** Press on one of the image's handles (h comes from ImageHandles). */
+/** Press on one of the image's handles (h comes from MediaHandles). */
 export function imageHandleDown(ctx, e, img, h) {
   if (e.button !== 0 || ctx.spaceDown) return null;
   e.stopPropagation();
@@ -34,7 +34,7 @@ export function flipImage(img, axis) {
 }
 
 export async function removeImage(img) {
-  if (!confirm(`Delete map image "${img.name || 'image'}"?`)) return;
+  if (!confirm(`Delete "${img.name || 'Untitled'}" from this map?`)) return;
   clearSelection();
   await deleteMapImage(img.id).catch(report);
 }

@@ -1,7 +1,7 @@
 <script>
   import { game, mapImagesOf, updateMap, deleteMap, setActiveMap, setViewMap } from '../lib/game.svelte.js';
-  import { fileUrl } from '../lib/pb.js';
   import NewMap from './NewMap.svelte';
+  import MediaThumb from './MediaThumb.svelte';
 
   let creating = $state(false); // the New map window is open
   let error = $state('');
@@ -55,7 +55,7 @@
       <li class="list-group-item px-1" class:active={game.viewMapId === m.id}>
         <div class="d-flex align-items-center gap-2">
           {#if base}
-            <img class="flex-shrink-0" src={fileUrl(base, base.image, '100x100')} alt="" width="40" height="40" style="object-fit:cover" />
+            <MediaThumb img={base} size={40} />
           {:else}
             <span class="flex-shrink-0 bg-secondary-subtle" style="width:40px;height:40px"></span>
           {/if}

@@ -1,5 +1,5 @@
 <script>
-  // The New map window: its name and size. Images are added afterwards, under Map images.
+  // The New map window: its name and size. Its images and videos are added afterwards, under Map media.
   import { createMap, NEW_MAP_SIZE } from '../lib/game.svelte.js';
   import { errorText } from '../lib/auth.svelte.js';
 
@@ -52,7 +52,7 @@
           <input type="number" min="1" step="1" class="form-control" aria-label="Map height (px)" placeholder={NEW_MAP_SIZE} bind:value={height} />
           <span class="input-group-text">px</span>
         </div>
-        <div class="form-text mt-0">Blank = {NEW_MAP_SIZE}px. The map grows if its images are bigger.</div>
+        <div class="form-text mt-0">Blank = {NEW_MAP_SIZE}px. The map grows if what you put on it is bigger.</div>
       </div>
       {#if error}<div class="alert alert-danger py-1 px-2 small" role="alert">{error}</div>{/if}
       <button class="btn btn-sm btn-primary" disabled={busy}>Create map</button>

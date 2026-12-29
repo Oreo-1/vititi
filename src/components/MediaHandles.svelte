@@ -1,6 +1,6 @@
 <script>
   // Outline, corner resize handles, rotate handle, and lock / delete buttons for the selected
-  // map image (DM). Rendered above tokens and fog so they stay reachable.
+  // map image, GIF or video (DM). Rendered above tokens and fog so they stay reachable.
   import { glide, shortTurn } from '../lib/glide.svelte.js';
   import { isDraggingImage } from '../lib/game.svelte.js';
   import { boxCorners, rotatePoint } from '../lib/geometry.js';
@@ -96,7 +96,7 @@
     />
   {/each}
   <g transform="translate({del.x} {del.y})" onpointerdown={(e) => press(e, ondelete)} style="cursor:pointer">
-    <title>Delete image</title>
+    <title>Delete</title>
     <circle r={10 * px} fill="#dc3545" />
     <text text-anchor="middle" dominant-baseline="central" font-size={14 * px} fill="white">×</text>
   </g>

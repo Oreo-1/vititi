@@ -2,6 +2,7 @@
 import { pb, fileUrl } from './pb.js';
 import { auth, isDM, displayName, checkLogin, USERS } from './auth.svelte.js';
 import { cellSize, imageBounds } from './geometry.js';
+import { readMediaSize } from './media.js';
 
 export const game = $state({
   maps: [],
@@ -403,16 +404,6 @@ export const canEditMapImages = () => isDM();
 
 // ---------------- CRUD helpers ----------------
 
-function readImageSize(file) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => { resolve({ width: img.naturalWidth, height: img.naturalHeight }); URL.revokeObjectURL(url); };
-    img.onerror = reject;
-    img.src = url;
-  });
-}
-
 export const NEW_MAP_SIZE = 1000; // px, for a side left blank
 
 /**
@@ -441,13 +432,13 @@ export async function createMap({ name, width, height }) {
   return rec;
 }
 
-// ---------------- map images ----------------
-// A map is made of one or more images, each placed, sized and stacked by the DM. The map's
+// ---------------- map images ("Map media" in the app) ----------------
+// A map is made of one or more images, GIFs and videos, each placed, sized and stacked by the DM. The map's
 // width and height follow them: from the top-left corner to the furthest image edge.
 
-/** Adds an image in the map's corner, on top of its others, at its own pixel size. */
+/** Adds an image, GIF or video in the map's corner, on top of its others, at its own pixel size. */
 export async function addMapImage(mapId, file) {
-  const { width, height } = await readImageSize(file);
+  const { width, height } = await readMediaSize(file);
   const order = Math.max(0, ...mapImagesOf(mapId).map((i) => Number(i.order) || 0)) + 1;
   const fd = new FormData();
   fd.append('map', mapId);

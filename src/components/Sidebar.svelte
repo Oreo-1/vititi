@@ -4,7 +4,7 @@
   import { ui } from '../lib/ui.svelte.js';
   import MapManager from './MapManager.svelte';
   import MapSettings from './MapSettings.svelte';
-  import MapImages from './MapImages.svelte';
+  import MapMedia from './MapMedia.svelte';
   import TokenPanel from './TokenPanel.svelte';
   import DrawingList from './DrawingList.svelte';
 </script>
@@ -18,7 +18,7 @@
       <h2 class="card-header h6 mb-0 px-2">Map</h2>
       <div class="card-body p-2 vstack gap-3">
         <MapManager />
-        <MapImages />
+        <MapMedia />
         <MapSettings />
       </div>
     </section>
