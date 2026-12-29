@@ -3,7 +3,7 @@
   // tools in src/lib/tools/ (one module per tool).
   import { untrack, tick } from 'svelte';
   import { game, currentMap, fogOf, canMoveToken, canEditDrawing, deleteDrawing, createToken, mapImagesOf, canEditMapImages } from '../lib/game.svelte.js';
-  import { isDM } from '../lib/auth.svelte.js';
+  import { isDM, errorText } from '../lib/auth.svelte.js';
   import { ui, clearSelection, isSelected, TOUCH_SLOP } from '../lib/ui.svelte.js';
   import * as G from '../lib/geometry.js';
   import * as tools from '../lib/tools/index.js';
@@ -37,8 +37,8 @@
   // Hidden tokens are simply not rendered for players (equivalent to display:none).
   let visibleTokens = $derived(game.tokens.filter((t) => dm || !t.hidden));
 
-  // Stacking: SVG paints later elements on top, so tokens are drawn in the order they were last
-  // selected on their own, the latest last. Selecting a single token brings it to the front, and
+  // Stacking: a token's place in this list is its z-index: tokens lie in the order they were last
+  // selected on their own, the latest on top. (Not by reordering the elements: that can stop a video.) Selecting a single token brings it to the front, and
   // it stays there after it's deselected, until another one is selected. Selecting several
   // (box, Shift+click) changes nothing, and neither does Shift+clicking a group down to one token.
   // Tokens never selected keep their usual order underneath. Local to this browser.
@@ -49,10 +49,6 @@
     const fresh = sel.length === 1 && !prevSel.includes(sel[0]);
     prevSel = sel;
     if (fresh) untrack(() => { raised = [...raised.filter((id) => id !== sel[0]), sel[0]]; });
-  });
-  let stackedTokens = $derived.by(() => {
-    const rank = new Map(raised.map((id, i) => [id, i]));
-    return [...visibleTokens].sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1));
   });
   // resize/rotate handles only when that one drawing is all that's selected
   let selectedDrawing = $derived(
@@ -295,18 +291,23 @@
     if (e.code === 'Space') spaceDown = false;
   }
 
-  // ---------- drag & drop images onto the table => new tokens (DM) ----------
+  // ---------- drag & drop images, GIFs and videos onto the table => new tokens (DM) ----------
   function onDragOver(e) {
     if (dm && map) e.preventDefault();
   }
   async function onDrop(e) {
     if (!dm || !map) return;
     e.preventDefault();
-    const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith('image/'));
+    const files = [...(e.dataTransfer?.files || [])];
     let p = toWorld(e);
     for (const file of files) {
       const s = ui.snap ? G.snapToken(map, p.x, p.y, 1) : p;
-      await createToken({ name: file.name.replace(/\.[^.]+$/, ''), file, x: s.x, y: s.y, mapId: map.id });
+      try {
+        await createToken({ name: file.name.replace(/\.[^.]+$/, ''), file, x: s.x, y: s.y, mapId: map.id });
+      } catch (err) {
+        alert(errorText(err, { image: 'File' }));
+        continue;
+      }
       p = { x: p.x + G.cellSize(map), y: p.y };
     }
   }
@@ -386,19 +387,26 @@
             onpointerdown={(e) => begin(e, tools.drawingDown(ctx, e, d))}
           />
         {/each}
+      </g>
+    </svg>
 
-        <!-- 4. tokens -->
-        {#each stackedTokens as t (t.id)}
-          <Token
-            {t}
-            {map}
-            zoom={cam.zoom}
-            selected={isSelected('tokens', t.id)}
-            movable={canMoveToken(t)}
-            onpointerdown={(e) => begin(e, tools.tokenDown(ctx, e, t))}
-          />
-        {/each}
+    <!-- 4. tokens, in layers of their own (see Token.svelte) -->
+    <div class="vtt-tokens" style:transform="translate({cam.x}px, {cam.y}px) scale({cam.zoom})">
+      {#each visibleTokens as t (t.id)}
+        <Token
+          {t}
+          {map}
+          zoom={cam.zoom}
+          order={raised.indexOf(t.id) + 1}
+          selected={isSelected('tokens', t.id)}
+          movable={canMoveToken(t)}
+          onpointerdown={(e) => begin(e, tools.tokenDown(ctx, e, t))}
+        />
+      {/each}
+    </div>
 
+    <svg class="vtt-over-tokens">
+      <g transform="translate({cam.x} {cam.y}) scale({cam.zoom})">
         <!-- 5. fog of war -->
         {#if fog.enabled}
           <Fog {map} {fog} {dm} />

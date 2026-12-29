@@ -6,7 +6,9 @@
   import { isDraggingImage } from '../lib/game.svelte.js';
   import { opacityOf } from '../lib/geometry.js';
   import { fileUrl } from '../lib/pb.js';
-  import { isVideo, isGif, gifWithLoop } from '../lib/media.js';
+  import { isVideo } from '../lib/media.js';
+  import { imageSource } from '../lib/gif.svelte.js';
+  import SilentVideo from './SilentVideo.svelte';
 
   let { img } = $props();
 
@@ -35,49 +37,11 @@
   let url = $derived(fileUrl(img, img.image));
   let loop = $derived(!img.play_once);
 
-  // ---- GIFs: played from a copy that repeats, or doesn't ----
-  let gif = $derived(isGif(img.image));
-  let gifBytes = $derived(gif ? download(url) : null);
-  let gifUrl = $state('');
-
-  async function download(url) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return new Uint8Array(await res.arrayBuffer());
-  }
-
-  $effect(() => {
-    if (!gifBytes) return;
-    const repeat = loop, original = url;
-    let copy = '', gone = false;
-    gifBytes.then(
-      (bytes) => { if (!gone) gifUrl = copy = URL.createObjectURL(gifWithLoop(bytes, repeat)); },
-      () => { if (!gone) gifUrl = original; }, // let the browser try it as it is
-    );
-    return () => {
-      gone = true;
-      if (copy) URL.revokeObjectURL(copy);
-    };
-  });
-
-  // ---- videos: always silent, or browsers won't start them by themselves ----
-  let video = $state();
-
-  // Starts it if it should be playing: browsers pause videos in the background and can refuse to
-  // start one until the page is touched. One that has played its one time stays on its last frame.
-  function play() {
-    if (video?.paused && !video.ended) video.play().catch(() => {});
-  }
-  $effect(() => {
-    loop; // switched back on after it ended: go again
-    play();
-  });
+  const image = imageSource(() => img.image, () => url, () => loop);
 </script>
 
-<svelte:document onvisibilitychange={play} onpointerdown={play} />
-
 {#if isVideo(img.image)}
-  <video class="vtt-map-image" src={url} {style} {loop} autoplay muted playsinline disablepictureinpicture bind:this={video}></video>
+  <SilentVideo class="vtt-map-image" src={url} {style} {loop} />
 {:else}
-  <img class="vtt-map-image" src={(gif ? gifUrl : url) || null} {style} alt="" draggable="false" />
+  <img class="vtt-map-image" src={image.current || null} {style} alt="" draggable="false" />
 {/if}

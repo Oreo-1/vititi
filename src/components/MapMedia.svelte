@@ -1,12 +1,12 @@
 <script>
-  // Map media: the images, GIFs and videos the viewed map is made of (DM): add more, lock, restack,
+  // Map Assets: the images, GIFs and videos the viewed map is made of (DM): add more, lock, restack,
   // fade, loop, delete. Moving,
   // resizing, turning and flipping happen on the map itself, with the Select tool.
   import { currentMap, mapImagesOf, addMapImage, updateMapImage, deleteMapImage, moveMapImageOrder, setMapMinSize, beginImageDrag, endImageDrag, queueImageUpdate, moveImageLocal } from '../lib/game.svelte.js';
   import { cellSize, rotationOf, opacityOf } from '../lib/geometry.js';
   import { ui, selectOnly } from '../lib/ui.svelte.js';
   import { errorText } from '../lib/auth.svelte.js';
-  import { MEDIA_ACCEPT, isMediaFile, isVideo, isGif } from '../lib/media.js';
+  import { MEDIA_ACCEPT, isMediaFile, canLoop } from '../lib/media.js';
   import MediaThumb from './MediaThumb.svelte';
 
   let map = $derived(currentMap());
@@ -97,8 +97,6 @@
     run(setMapMinSize(map.id, w, h));
   }
 
-  const canLoop = (img) => isVideo(img.image) || isGif(img.image);
-
   function focusAndSelect(input) {
     input.focus();
     input.select();
@@ -145,7 +143,7 @@
           {#if rotationOf(img) && renamingId !== img.id}<span class="small text-muted flex-shrink-0" title="Turned {rotationOf(img)}°">↻{rotationOf(img)}°</span>{/if}
           {#if (img.flip_x || img.flip_y) && renamingId !== img.id}<span class="small text-muted flex-shrink-0" title="Flipped {[img.flip_x && 'left-right', img.flip_y && 'upside down'].filter(Boolean).join(' and ')}">{img.flip_x ? '⇋' : ''}{img.flip_y ? '⇅' : ''}</span>{/if}
           {#if opacityOf(img) < 100 && !fading}<span class="small text-muted flex-shrink-0" title="Opacity {opacityOf(img)}%">{opacityOf(img)}%</span>{/if}
-          {#if canLoop(img) && img.play_once && !fading}<span class="small text-muted flex-shrink-0" title="Plays once">1×</span>{/if}
+          {#if canLoop(img.image) && img.play_once && !fading}<span class="small text-muted flex-shrink-0" title="Plays once">1×</span>{/if}
           <button class="btn btn-sm p-0 border-0" title={img.locked ? 'Locked: click to unlock' : 'Unlocked: click to lock in place'}
             aria-label="{img.locked ? 'Unlock' : 'Lock'} {img.name || 'image'}" aria-pressed={!!img.locked}
             onclick={() => run(updateMapImage(img.id, { locked: !img.locked }))}>{img.locked ? '🔒' : '🔓'}</button>
@@ -169,7 +167,7 @@
               {@attach () => { const id = img.id; return () => endImageDrag(id); }} />
             <span class="flex-shrink-0 text-end" style="width:2.75rem">{opacityOf(img)}%</span>
           </li>
-          {#if canLoop(img)}
+          {#if canLoop(img.image)}
             <li class="list-group-item px-1 py-1 small">
               <div class="form-check form-switch mb-0">
                 <input class="form-check-input" type="checkbox" id="img-loop" checked={!img.play_once}

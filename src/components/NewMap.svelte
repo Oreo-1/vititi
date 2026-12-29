@@ -1,5 +1,5 @@
 <script>
-  // The New map window: its name and size. Its images and videos are added afterwards, under Map media.
+  // The New map window: its name and size. Its images and videos are added afterwards, under Map Assets.
   import { createMap, NEW_MAP_SIZE } from '../lib/game.svelte.js';
   import { errorText } from '../lib/auth.svelte.js';
 

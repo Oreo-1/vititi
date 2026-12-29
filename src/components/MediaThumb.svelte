@@ -1,5 +1,5 @@
 <script>
-  // A small square preview of a map's image, GIF or video.
+  // A small, still preview of an image, GIF or video (map assets or a token).
   import { fileUrl } from '../lib/pb.js';
   import { isVideo } from '../lib/media.js';
 
@@ -12,5 +12,5 @@
   <video class="d-block flex-shrink-0" src="{fileUrl(img, img.image)}#t=0.1" preload="metadata" muted playsinline width={size} height={size}
     style="object-fit:cover;pointer-events:none" style:transform></video>
 {:else}
-  <img class="flex-shrink-0" src={fileUrl(img, img.image, '100x100')} alt="" width={size} height={size} style="object-fit:cover" style:transform />
+  <img class="flex-shrink-0" draggable="false" src={fileUrl(img, img.image, '100x100')} alt="" width={size} height={size} style="object-fit:cover" style:transform />
 {/if}

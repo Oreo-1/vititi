@@ -1,8 +1,9 @@
 <script>
-  import { isDM, displayName, accountLabel } from '../lib/auth.svelte.js';
-  import { game, currentMap, createToken, cloneToken, updateToken, deleteToken, initiativeOrder, addToInitiative, removeFromInitiative, sortByName, canMoveToken, canRestyleToken } from '../lib/game.svelte.js';
+  import { isDM, displayName, accountLabel, errorText } from '../lib/auth.svelte.js';
+  import { game, currentMap, createToken, cloneToken, updateToken, replaceTokenImage, deleteToken, initiativeOrder, addToInitiative, removeFromInitiative, sortByName, canMoveToken, canRestyleToken } from '../lib/game.svelte.js';
   import { ui, selectOnly, clearSelection, isSelected, pick } from '../lib/ui.svelte.js';
   import { snapToken, cellSize } from '../lib/geometry.js';
+  import { MEDIA_ACCEPT, canLoop } from '../lib/media.js';
 
   let map = $derived(currentMap());
   let dm = $derived(isDM());
@@ -33,7 +34,7 @@
       nt = { name: '', size: 1, hidden: false, anyone_can_move: false };
       fileInput.value = '';
     } catch (err) {
-      alert(err?.message || err);
+      alert(errorText(err, { image: 'File' }));
     } finally {
       busy = false;
     }
@@ -45,10 +46,7 @@
 
   function replaceImage(e) {
     const f = e.currentTarget.files[0];
-    if (!f) return;
-    const fd = new FormData();
-    fd.append('image', f);
-    patch(fd);
+    if (f) replaceTokenImage(selected.id, f).catch((err) => alert(errorText(err, { image: 'File' })));
   }
 
   // ---- assigned players: they (and the DM) can move the token; nobody assigned = only the DM,
@@ -171,9 +169,15 @@
 {/snippet}
 {#snippet imageField()}
   <div class="mb-1">
-    <label class="form-label small mb-0" for="timg">Replace image</label>
-    <input id="timg" type="file" accept="image/*" class="form-control form-control-sm" onchange={replaceImage} />
+    <label class="form-label small mb-0" for="timg">Replace image, GIF or video</label>
+    <input id="timg" type="file" accept={MEDIA_ACCEPT} class="form-control form-control-sm" onchange={replaceImage} />
   </div>
+  {#if canLoop(selected.image)}
+    <div class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" id="tloop" checked={!selected.play_once} onchange={(e) => patch({ play_once: !e.currentTarget.checked })} />
+      <label class="form-check-label" for="tloop">Loop</label>
+    </div>
+  {/if}
 {/snippet}
 
 <section class="card mb-2">
@@ -309,9 +313,9 @@
 
     {#if dm && map}
       <form class="card card-body p-2" onsubmit={add}>
-        <div class="small fw-bold mb-1">Add token <span class="fw-normal text-muted">(or drop images onto the map)</span></div>
+        <div class="small fw-bold mb-1">Add token <span class="fw-normal text-muted">(or drop images, GIFs or videos onto the map)</span></div>
         <input class="form-control form-control-sm mb-1" placeholder="Name" bind:value={nt.name} required />
-        <input class="form-control form-control-sm mb-1" type="file" accept="image/*" bind:this={fileInput} />
+        <input class="form-control form-control-sm mb-1" type="file" accept={MEDIA_ACCEPT} aria-label="Image, GIF or video" bind:this={fileInput} />
         <div class="input-group input-group-sm mb-1">
           <span class="input-group-text">Size</span>
           <input type="number" min="0.25" step="0.25" class="form-control" bind:value={nt.size} />

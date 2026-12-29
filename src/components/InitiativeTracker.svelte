@@ -9,7 +9,7 @@
   import { isDM } from '../lib/auth.svelte.js';
   import { game, initiativeOrder, nextTurn, moveInitiative, removeFromInitiative, addToInitiative, clearInitiative, sortByName } from '../lib/game.svelte.js';
   import { ui, selectOnly } from '../lib/ui.svelte.js';
-  import { fileUrl } from '../lib/pb.js';
+  import MediaThumb from './MediaThumb.svelte';
 
   let dm = $derived(isDM());
 
@@ -231,7 +231,7 @@
               title={t ? null : 'Not on this map'} onclick={() => select(entry)}>
               <span class="vtt-initiative-portrait vtt-token-body flex-shrink-0">
                 {#if t?.image}
-                  <img src={fileUrl(t, t.image)} alt="" draggable="false" />
+                  <MediaThumb img={t} size={32} />
                 {:else}
                   {((t?.name ?? entry.name) || '?')[0]}
                 {/if}
@@ -329,10 +329,5 @@
     align-items: center;
     justify-content: center;
     font-size: 1rem;
-  }
-  .vtt-initiative-portrait img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
   }
 </style>

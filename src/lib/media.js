@@ -1,11 +1,18 @@
-// What a map can be made of: images, GIFs and videos.
+// What maps and tokens can show: images, GIFs and videos.
 
-const VIDEO_TYPES = ['video/mp4', 'video/x-m4v', 'video/webm']; // also listed in pb_schema.json (map_images.image)
+const VIDEO_TYPES = ['video/mp4', 'video/x-m4v', 'video/webm']; // also listed in pb_schema.json (map_images.image and tokens.image)
 export const MEDIA_ACCEPT = ['image/*', ...VIDEO_TYPES].join();
 
 export const isMediaFile = (file) => file.type.startsWith('image/') || VIDEO_TYPES.includes(file.type);
 export const isVideo = (filename) => /\.(mp4|m4v|webm)$/i.test(filename || '');
 export const isGif = (filename) => /\.gif$/i.test(filename || '');
+export const canLoop = (filename) => isVideo(filename) || isGif(filename);
+
+/** Refuses a file that isn't an image, GIF or video, or a video this browser can't play. */
+export async function checkMedia(file) {
+  if (!isMediaFile(file)) throw new Error(`"${file.name}" wasn't added: use images, GIFs, or MP4 / WebM videos.`);
+  if (file.type.startsWith('video/')) await readMediaSize(file);
+}
 
 /** An image or video file's size in px. */
 export function readMediaSize(file) {

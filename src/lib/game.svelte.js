@@ -2,7 +2,7 @@
 import { pb, fileUrl } from './pb.js';
 import { auth, isDM, displayName, checkLogin, USERS } from './auth.svelte.js';
 import { cellSize, imageBounds } from './geometry.js';
-import { readMediaSize } from './media.js';
+import { readMediaSize, checkMedia } from './media.js';
 
 export const game = $state({
   maps: [],
@@ -432,7 +432,7 @@ export async function createMap({ name, width, height }) {
   return rec;
 }
 
-// ---------------- map images ("Map media" in the app) ----------------
+// ---------------- map images ("Map Assets" in the app) ----------------
 // A map is made of one or more images, GIFs and videos, each placed, sized and stacked by the DM. The map's
 // width and height follow them: from the top-left corner to the furthest image edge.
 
@@ -527,7 +527,8 @@ export async function setActiveMap(mapId) {
   else game.state = await pb.collection('game').update(game.state.id, { active_map: mapId });
 }
 
-export async function createToken({ name, file, x, y, size = 1, hidden = false, anyone_can_move = false, deceased = false, owners = [], mapId }) {
+export async function createToken({ name, file, x, y, size = 1, hidden = false, anyone_can_move = false, deceased = false, play_once = false, owners = [], mapId }) {
+  if (file) await checkMedia(file);
   const fd = new FormData();
   fd.append('map', mapId || game.viewMapId);
   fd.append('name', name || 'Token');
@@ -538,6 +539,7 @@ export async function createToken({ name, file, x, y, size = 1, hidden = false, 
   fd.append('hidden', hidden);
   fd.append('anyone_can_move', anyone_can_move);
   fd.append('deceased', deceased);
+  fd.append('play_once', play_once);
   for (const id of owners) fd.append('owners', id);
   return pb.collection('tokens').create(fd);
 }
@@ -566,6 +568,7 @@ export async function cloneToken(token) {
     hidden: token.hidden,
     anyone_can_move: !!token.anyone_can_move,
     deceased: token.deceased,
+    play_once: !!token.play_once,
     owners: token.owners || [],
     mapId: token.map,
   });
@@ -573,6 +576,13 @@ export async function cloneToken(token) {
 
 export async function updateToken(id, data) {
   return pb.collection('tokens').update(id, data);
+}
+
+export async function replaceTokenImage(id, file) {
+  await checkMedia(file);
+  const fd = new FormData();
+  fd.append('image', file);
+  return updateToken(id, fd);
 }
 
 export async function deleteToken(id) {

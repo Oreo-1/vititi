@@ -1,10 +1,16 @@
 <script>
+  // A token. Each has a layer of its own, a video (which SVG can't show) under an SVG with the rest,
+  // so that overlapping tokens cover each other whole.
   import { fileUrl } from '../lib/pb.js';
   import { cellSize } from '../lib/geometry.js';
   import { isDraggingToken } from '../lib/game.svelte.js';
   import { glide } from '../lib/glide.svelte.js';
+  import { isVideo } from '../lib/media.js';
+  import { imageSource } from '../lib/gif.svelte.js';
+  import SilentVideo from './SilentVideo.svelte';
 
-  let { t, map, zoom, selected = false, movable = false, onpointerdown } = $props();
+  // order: higher ones are drawn over lower ones
+  let { t, map, zoom, order = 0, selected = false, movable = false, onpointerdown } = $props();
 
   // others' moves glide between updates; our own drags stay instant
   const pos = glide(() => ({ x: t.x, y: t.y }), () => isDraggingToken(t.id));
@@ -12,20 +18,30 @@
   let r = $derived(((Number(t.size) || 1) * cellSize(map)) / 2);
   let url = $derived(t.image ? fileUrl(t, t.image) : '');
   let fs = $derived(12 / zoom);
+
+  let loop = $derived(!t.play_once);
+  let video = $derived(isVideo(t.image));
+  const image = imageSource(() => t.image, () => url, () => loop);
+  // sized by scaling: browsers round an element's own position and size to whole map px
+  const BOX = 100;
+  let videoStyle = $derived(`width:${BOX}px;height:${BOX}px;transform:translate(${pos.current.x - r}px, ${pos.current.y - r}px) scale(${(2 * r) / BOX})`);
 </script>
 
+<div class="vtt-token-layer" class:token-hidden={t.hidden} class:token-deceased={t.deceased} style:z-index={order}>
+{#if video}<SilentVideo class="vtt-token-body vtt-token-video" src={url} style={videoStyle} {loop} />{/if}
+<svg>
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <g
   class="vtt-token"
-  class:token-hidden={t.hidden}
-  class:token-deceased={t.deceased}
   transform="translate({pos.current.x} {pos.current.y})"
   {onpointerdown}
   style:cursor={movable ? 'grab' : 'default'}
 >
   <g class="vtt-token-body">
-  {#if url}
-    <image href={url} x={-r} y={-r} width={2 * r} height={2 * r} clip-path="url(#token-clip)" preserveAspectRatio="xMidYMid slice" />
+  {#if video}
+    <circle {r} fill="none" pointer-events="all" />
+  {:else if url}
+    <image href={image.current || null} x={-r} y={-r} width={2 * r} height={2 * r} clip-path="url(#token-clip)" preserveAspectRatio="xMidYMid slice" />
   {:else}
     <circle {r} fill="#6c757d" />
     <text text-anchor="middle" dominant-baseline="central" font-size={r} fill="white">{(t.name || '?')[0]}</text>
@@ -43,3 +59,5 @@
     <text y={r + fs * 1.2} text-anchor="middle" font-size={fs} fill="white" stroke="black" stroke-width={3 / zoom} paint-order="stroke">{t.name}</text>
   {/if}
 </g>
+</svg>
+</div>
