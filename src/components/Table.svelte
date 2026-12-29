@@ -341,7 +341,7 @@
       {:else if !game.ready}
         <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading the table…
       {:else}
-        {dm ? 'Upload a map in the sidebar to begin.' : 'Waiting for the DM to choose a map…'}
+        {dm ? 'Create a map in the sidebar to begin.' : 'Waiting for the DM to choose a map…'}
       {/if}
     </div>
   {:else}
@@ -352,7 +352,10 @@
         </clipPath>
       </defs>
       <g transform="translate({cam.x} {cam.y}) scale({cam.zoom})">
-        <!-- 1. the map's images, bottom to top -->
+        <!-- 1. the map's images, bottom to top; without any, a plain backdrop so the map can be seen -->
+        {#if !images.length}
+          <rect class="vtt-map-empty" x="0" y="0" width={map.width} height={map.height} fill="#777" pointer-events="none" />
+        {/if}
         {#each images as img (img.id)}
           <MapImage {img} interactive={editImages && !img.locked} onpointerdown={(e) => begin(e, tools.imageDown(ctx, e, img))} />
         {/each}

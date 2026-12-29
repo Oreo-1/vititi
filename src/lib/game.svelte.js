@@ -413,11 +413,21 @@ function readImageSize(file) {
   });
 }
 
-export async function createMap(file, name) {
-  const size = await readImageSize(file);
+export const NEW_MAP_SIZE = 1000; // px, for a side left blank
+
+/**
+ * Makes an empty map and shows it to the DM, ready for its images. The size is kept as the map's
+ * minimum, so a smaller image doesn't shrink it.
+ */
+export async function createMap({ name, width, height }) {
+  const w = Math.round(Number(width) || 0) || NEW_MAP_SIZE;
+  const h = Math.round(Number(height) || 0) || NEW_MAP_SIZE;
   const rec = await pb.collection('maps').create({
-    name: name || file.name.replace(/\.[^.]+$/, ''),
-    ...size,
+    name,
+    width: w,
+    height: h,
+    min_width: w,
+    min_height: h,
     grid_type: 'square',
     grid_size: 70,
     grid_offset_x: 0,
@@ -426,8 +436,7 @@ export async function createMap(file, name) {
     fog: { enabled: false, ops: [] },
   });
   upsert(game.maps, rec);
-  // the first image is the map itself: in the corner, and locked so it can't be moved by accident
-  await addMapImage(rec.id, file, { locked: true, size });
+  await setViewMap(rec.id);
   if (!game.state?.active_map) await setActiveMap(rec.id);
   return rec;
 }
@@ -436,19 +445,19 @@ export async function createMap(file, name) {
 // A map is made of one or more images, each placed, sized and stacked by the DM. The map's
 // width and height follow them: from the top-left corner to the furthest image edge.
 
-/** Adds an image on top of the map's others, at its own pixel size. */
-export async function addMapImage(mapId, file, { x = 0, y = 0, locked = false, size } = {}) {
-  const { width, height } = size || (await readImageSize(file));
+/** Adds an image in the map's corner, on top of its others, at its own pixel size. */
+export async function addMapImage(mapId, file) {
+  const { width, height } = await readImageSize(file);
   const order = Math.max(0, ...mapImagesOf(mapId).map((i) => Number(i.order) || 0)) + 1;
   const fd = new FormData();
   fd.append('map', mapId);
   fd.append('image', file);
   fd.append('name', file.name.replace(/\.[^.]+$/, ''));
-  fd.append('x', x);
-  fd.append('y', y);
+  fd.append('x', 0);
+  fd.append('y', 0);
   fd.append('width', width);
   fd.append('height', height);
-  fd.append('locked', locked);
+  fd.append('locked', false);
   fd.append('order', order);
   const rec = await pb.collection('map_images').create(fd);
   upsert(game.mapImages, rec);

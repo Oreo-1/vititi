@@ -1,28 +1,10 @@
 <script>
-  import { game, mapImagesOf, createMap, updateMap, deleteMap, setActiveMap, setViewMap } from '../lib/game.svelte.js';
+  import { game, mapImagesOf, updateMap, deleteMap, setActiveMap, setViewMap } from '../lib/game.svelte.js';
   import { fileUrl } from '../lib/pb.js';
+  import NewMap from './NewMap.svelte';
 
-  let over = $state(false);
-  let busy = $state(false);
+  let creating = $state(false); // the New map window is open
   let error = $state('');
-
-  async function upload(files) {
-    error = '';
-    busy = true;
-    try {
-      for (const f of files) if (f.type.startsWith('image/')) await createMap(f);
-    } catch (e) {
-      error = e?.message || String(e);
-    } finally {
-      busy = false;
-    }
-  }
-
-  function onDrop(e) {
-    e.preventDefault();
-    over = false;
-    upload([...e.dataTransfer.files]);
-  }
 
   async function remove(m) {
     if (confirm(`Delete map "${m.name}" and all its tokens and drawings?`)) await deleteMap(m.id);
@@ -64,20 +46,7 @@
 <section>
   <h3 class="h6">Maps</h3>
 
-  <div
-    class="drop-zone mb-2"
-    class:over
-    role="region"
-    aria-label="Drop images here to create maps"
-    ondragover={(e) => { e.preventDefault(); over = true; }}
-    ondragleave={() => (over = false)}
-    ondrop={onDrop}
-  >
-    <div class="small mb-1">Drop image(s) here to create maps</div>
-    <input type="file" accept="image/*" multiple class="form-control form-control-sm" disabled={busy}
-      onchange={(e) => { upload([...e.currentTarget.files]); e.currentTarget.value = ''; }} />
-    {#if busy}<div class="small mt-1">Uploading…</div>{/if}
-  </div>
+  <button class="btn btn-sm btn-primary mb-2" onclick={() => (creating = true)}>+ New map</button>
   {#if error}<div class="alert alert-danger py-1 small">{error}</div>{/if}
 
   <ul class="list-group list-group-flush">
@@ -112,3 +81,5 @@
     {/each}
   </ul>
 </section>
+
+{#if creating}<NewMap onclose={() => (creating = false)} />{/if}
