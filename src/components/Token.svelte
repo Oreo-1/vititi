@@ -1,11 +1,12 @@
 <script>
-  // A token. Each has a layer of its own, a video (which SVG can't show) under an SVG with the rest,
-  // so that overlapping tokens cover each other whole.
+  // A token. Each has a layer of its own, its picture (HTML: SVG can't show videos, or crop) under an
+  // SVG with the rest, so that overlapping tokens cover each other whole.
   import { fileUrl } from '../lib/pb.js';
   import { cellSize } from '../lib/geometry.js';
   import { isDraggingToken } from '../lib/game.svelte.js';
   import { glide } from '../lib/glide.svelte.js';
   import { isVideo } from '../lib/media.js';
+  import { cropOf, cropPosition, cropTransform, cropCircle } from '../lib/crop.js';
   import { imageSource } from '../lib/gif.svelte.js';
   import SilentVideo from './SilentVideo.svelte';
 
@@ -24,11 +25,19 @@
   const image = imageSource(() => t.image, () => url, () => loop);
   // sized by scaling: browsers round an element's own position and size to whole map px
   const BOX = 100;
-  let videoStyle = $derived(`width:${BOX}px;height:${BOX}px;transform:translate(${pos.current.x - r}px, ${pos.current.y - r}px) scale(${(2 * r) / BOX})`);
+  let crop = $derived(cropOf(t));
+  let mediaStyle = $derived(
+    `width:${BOX}px;height:${BOX}px;object-position:${cropPosition(crop)};clip-path:${cropCircle(crop)};` +
+    `transform:translate(${pos.current.x - r}px, ${pos.current.y - r}px) scale(${(2 * r) / BOX}) ${cropTransform(crop)}`
+  );
 </script>
 
 <div class="vtt-token-layer" class:token-hidden={t.hidden} class:token-deceased={t.deceased} style:z-index={order}>
-{#if video}<SilentVideo class="vtt-token-body vtt-token-video" src={url} style={videoStyle} {loop} />{/if}
+{#if video}
+  <SilentVideo class="vtt-token-body vtt-token-media" src={url} style={mediaStyle} {loop} />
+{:else if url}
+  <img class="vtt-token-body vtt-token-media" src={image.current || null} alt="" draggable="false" style={mediaStyle} />
+{/if}
 <svg>
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <g
@@ -37,16 +46,14 @@
   {onpointerdown}
   style:cursor={movable ? 'grab' : 'default'}
 >
-  <g class="vtt-token-body">
-  {#if video}
+  {#if url}
     <circle {r} fill="none" pointer-events="all" />
-  {:else if url}
-    <image href={image.current || null} x={-r} y={-r} width={2 * r} height={2 * r} clip-path="url(#token-clip)" preserveAspectRatio="xMidYMid slice" />
   {:else}
-    <circle {r} fill="#6c757d" />
-    <text text-anchor="middle" dominant-baseline="central" font-size={r} fill="white">{(t.name || '?')[0]}</text>
+    <g class="vtt-token-body">
+      <circle {r} fill="#6c757d" />
+      <text text-anchor="middle" dominant-baseline="central" font-size={r} fill="white">{(t.name || '?')[0]}</text>
+    </g>
   {/if}
-  </g>
   <circle {r} fill="none" stroke={selected ? '#0d6efd' : 'rgba(0,0,0,0.6)'} stroke-width={(selected ? 3 : 1.5) / zoom} />
   {#if t.deceased}
     <!-- skull badge at the top-right of the token (45°), not greyed out -->

@@ -351,11 +351,6 @@
       {#each images as img (img.id)}<MapMediaItem {img} />{/each}
     </div>
     <svg>
-      <defs>
-        <clipPath id="token-clip" clipPathUnits="objectBoundingBox">
-          <circle cx="0.5" cy="0.5" r="0.5" />
-        </clipPath>
-      </defs>
       <g transform="translate({cam.x} {cam.y}) scale({cam.zoom})">
         <!-- 1. boxes to grab the unlocked images by (DM); without images, a plain backdrop so the map can be seen -->
         {#if !images.length}

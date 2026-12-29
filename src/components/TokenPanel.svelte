@@ -4,6 +4,7 @@
   import { ui, selectOnly, clearSelection, isSelected, pick } from '../lib/ui.svelte.js';
   import { snapToken, cellSize } from '../lib/geometry.js';
   import { MEDIA_ACCEPT, canLoop } from '../lib/media.js';
+  import TokenCrop from './TokenCrop.svelte';
 
   let map = $derived(currentMap());
   let dm = $derived(isDM());
@@ -48,6 +49,8 @@
     const f = e.currentTarget.files[0];
     if (f) replaceTokenImage(selected.id, f).catch((err) => alert(errorText(err, { image: 'File' })));
   }
+
+  let cropping = $state(''); // the picture open in the Crop window; it closes if that's replaced
 
   // ---- assigned players: they (and the DM) can move the token; nobody assigned = only the DM,
   // unless "Anyone can move" is on
@@ -172,6 +175,10 @@
     <label class="form-label small mb-0" for="timg">Replace image, GIF or video</label>
     <input id="timg" type="file" accept={MEDIA_ACCEPT} class="form-control form-control-sm" onchange={replaceImage} />
   </div>
+  {#if selected.image}
+    <button class="btn btn-sm btn-outline-secondary align-self-start mb-1" onclick={() => (cropping = selected.image)}>Crop picture</button>
+    {#if cropping === selected.image}<TokenCrop token={selected} onclose={() => (cropping = '')} />{/if}
+  {/if}
   {#if canLoop(selected.image)}
     <div class="form-check form-switch">
       <input class="form-check-input" type="checkbox" id="tloop" checked={!selected.play_once} onchange={(e) => patch({ play_once: !e.currentTarget.checked })} />

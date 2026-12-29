@@ -526,7 +526,7 @@ export async function setActiveMap(mapId) {
   else game.state = await pb.collection('game').update(game.state.id, { active_map: mapId });
 }
 
-export async function createToken({ name, file, x, y, size = 1, hidden = false, anyone_can_move = false, deceased = false, play_once = false, owners = [], mapId }) {
+export async function createToken({ name, file, x, y, size = 1, hidden = false, anyone_can_move = false, deceased = false, play_once = false, crop = null, owners = [], mapId }) {
   if (file) await checkMedia(file);
   const fd = new FormData();
   fd.append('map', mapId || game.viewMapId);
@@ -539,6 +539,7 @@ export async function createToken({ name, file, x, y, size = 1, hidden = false, 
   fd.append('anyone_can_move', anyone_can_move);
   fd.append('deceased', deceased);
   fd.append('play_once', play_once);
+  if (crop) fd.append('crop', JSON.stringify(crop));
   for (const id of owners) fd.append('owners', id);
   return pb.collection('tokens').create(fd);
 }
@@ -568,6 +569,7 @@ export async function cloneToken(token) {
     anyone_can_move: !!token.anyone_can_move,
     deceased: token.deceased,
     play_once: !!token.play_once,
+    crop: token.crop,
     owners: token.owners || [],
     mapId: token.map,
   });
@@ -581,6 +583,7 @@ export async function replaceTokenImage(id, file) {
   await checkMedia(file);
   const fd = new FormData();
   fd.append('image', file);
+  fd.append('crop', 'null'); // it was for the old picture
   return updateToken(id, fd);
 }
 

@@ -11,7 +11,7 @@ html, body, #app { height: 100%; margin: 0; }
 /* one layer per token, drawn from the map's corner */
 .vtt-token-layer { position: absolute; top: 0; left: 0; }
 .vtt-table .vtt-token-layer svg { width: 1px; height: 1px; overflow: visible; }
-.vtt-token-video { position: absolute; top: 0; left: 0; transform-origin: 0 0; border-radius: 50%; object-fit: cover; }
+.vtt-token-media { position: absolute; top: 0; left: 0; transform-origin: 0 0; object-fit: cover; }
 .vtt-map-image { position: absolute; max-width: none; object-fit: fill; }
 .vtt-sidebar { width: 320px; overflow-y: auto; border-left: 1px solid #ccc; }
 .token-hidden { opacity: 0.45; }
